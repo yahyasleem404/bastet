@@ -2,18 +2,35 @@ package io.github.yahyasleem404.bastet
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
+
+private data class TabItem(val label: String, val icon: Int)
+
+private val tabs = listOf(
+    TabItem("Home", R.drawable.ic_home),
+    TabItem("Artists", R.drawable.ic_artists),
+    TabItem("Albums", R.drawable.ic_albums),
+    TabItem("Favorites", R.drawable.ic_favorite),
+    TabItem("Playlists", R.drawable.ic_playlist),
+    TabItem("Settings", R.drawable.ic_settings),
+)
 
 @Composable
 fun BastetApp(
@@ -91,23 +108,41 @@ fun BastetApp(
                             }
                             tab == 3 -> FavoritesScreen(library, tracks, collection, onPlay) { bandName = it }
                             tab == 4 -> PlaylistsScreen(tracks, collection, onPlay)
-                            else -> ArtistsScreen(library, artistsState) { bandName = it }
+                            else -> ArtistsScreen(library, artistsState, collection) { bandName = it }
                         }
                     }
                     if (player != null) MiniPlayer(player) { playingOpen = true }
-                    NavigationBar(containerColor = Color.Transparent, windowInsets = WindowInsets(0.dp)) {
-                        listOf("Home", "Artists", "Albums", "Favorites", "Playlists", "Settings").forEachIndexed { index, label ->
-                            NavigationBarItem(
-                                selected = tab == index,
-                                onClick = {
-                                    tab = index
-                                    bandName = null
-                                    albumId = null
-                                    choosing = false
-                                },
-                                icon = {},
-                                label = { Text(label) },
-                            )
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                        shape = RoundedCornerShape(50),
+                        color = Slate.copy(alpha = 0.96f),
+                        tonalElevation = 6.dp,
+                        shadowElevation = 10.dp,
+                    ) {
+                        Row(Modifier.padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            tabs.forEachIndexed { index, item ->
+                                val selected = tab == index
+                                Box(
+                                    Modifier.weight(1f).clip(RoundedCornerShape(50))
+                                        .background(if (selected) Ice.copy(alpha = 0.22f) else Color.Transparent)
+                                        .clickable {
+                                            tab = index
+                                            bandName = null
+                                            albumId = null
+                                            choosing = false
+                                        }
+                                        .semantics { contentDescription = item.label }
+                                        .padding(vertical = 11.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        painter = painterResource(item.icon),
+                                        contentDescription = item.label,
+                                        tint = if (selected) Ice else Mist,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
+                            }
                         }
                     }
                 }

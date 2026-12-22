@@ -2,42 +2,95 @@ package io.github.yahyasleem404.bastet
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 
 @Composable
-fun ArtistsScreen(library: List<Band>, state: LazyListState, open: (String) -> Unit) {
+fun ArtistsScreen(
+    library: List<Band>, state: LazyListState, collection: CollectionStore, open: (String) -> Unit,
+) {
     val albums = library.sumOf { it.albums.size }
-    LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PaddingValues(horizontal = 24.dp)) {
-        item { Header("Artists", "${count(library.size, "artist")} · ${count(albums, "album")}") }
-        items(library, key = { it.name }) { band ->
-            Row(
-                Modifier.fillMaxWidth().clickable { open(band.name) }.padding(vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Cover(band.albums.last().id, Modifier.width(48.dp))
-                Text(
-                    band.name, Modifier.weight(1f).padding(horizontal = 14.dp),
-                    style = serif(21), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                Text(count(band.albums.size, "album"), color = Mist, fontSize = 13.sp)
+    val letters = library.map { artistLetter(it.name) }.distinct().sorted()
+    val artistIndexes = library.mapIndexed { index, band -> artistLetter(band.name) to index }
+        .distinctBy { it.first }.toMap()
+    val scope = rememberCoroutineScope()
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize().padding(end = 28.dp), state,
+            contentPadding = PaddingValues(start = 24.dp, end = 12.dp),
+        ) {
+            item { Header("Artists", "${count(library.size, "artist")} · ${count(albums, "album")}") }
+            items(library, key = { it.name }) { band ->
+                Column {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { open(band.name) }.padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Cover(band.albums.last().id, Modifier.width(48.dp))
+                        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                            Text(band.name, style = serif(21), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            collection.data.notes["artist:${band.name}"]?.takeIf { it.isNotBlank() }?.let {
+                                Text(it, color = Mist, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        FavoriteButton(band.name in collection.data.favoriteArtists, "${band.name} favorite") {
+                            collection.toggleArtist(band.name)
+                        }
+                        Text(count(band.albums.size, "album"), color = Mist, fontSize = 13.sp)
+                    }
+                    NoteButton(collection.data.notes["artist:${band.name}"].orEmpty()) {
+                        collection.setNote("artist:${band.name}", it)
+                    }
+                    HorizontalDivider(color = Line)
+                }
             }
-            HorizontalDivider(color = Line)
+        }
+        Column(
+            Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(28.dp).padding(vertical = 8.dp)
+                .clip(RoundedCornerShape(16.dp)).background(Slate.copy(alpha = 0.55f))
+                .pointerInput(letters, artistIndexes) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        do {
+                            val event = awaitPointerEvent()
+                            val y = event.changes.first().position.y
+                            val index = ((y / size.height) * letters.size).toInt().coerceIn(0, letters.lastIndex)
+                            artistIndexes[letters[index]]?.let { scope.launch { state.animateScrollToItem(it + 1) } }
+                        } while (event.changes.any { it.pressed })
+                    }
+                },
+            verticalArrangement = Arrangement.SpaceEvenly,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            letters.forEach { letter ->
+                Text(letter, color = Ice, fontSize = 9.sp, lineHeight = 10.sp)
+            }
         }
     }
 }
+
+private fun artistLetter(name: String): String = name.firstOrNull()?.uppercaseChar()
+    ?.takeIf { it in 'A'..'Z' }?.toString() ?: "#"
 
 @Composable
 private fun AlbumTile(album: Album, detail: String, onClick: () -> Unit) {
@@ -102,13 +155,8 @@ fun BandScreen(
             Column {
                 Cover(band.albums.last().id, Modifier.padding(top = 16.dp).fillMaxWidth(0.7f).align(Alignment.CenterHorizontally))
                 Header(band.name, "${count(band.albums.size, "album")} · ${count(tracks.size, "track")} · $minutes min$span")
-                Row {
-                    TextButton(onClick = { collection.toggleArtist(band.name) }) {
-                        Text(if (band.name in collection.data.favoriteArtists) "♥ Favorite artist" else "♡ Favorite artist")
-                    }
-                    NoteButton(collection.data.notes["artist:${band.name}"].orEmpty()) {
-                        collection.setNote("artist:${band.name}", it)
-                    }
+                NoteButton(collection.data.notes["artist:${band.name}"].orEmpty()) {
+                    collection.setNote("artist:${band.name}", it)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(onClick = { onPlay(tracks, 0, false) }, Modifier.weight(1f)) { Text("Play all") }
@@ -135,10 +183,8 @@ fun AlbumScreen(album: Album, onPlay: (List<Track>, Int, Boolean) -> Unit, colle
             item {
                 Header(album.title, album.band + if (album.year > 0) " · ${album.year}" else "")
                 Cover(album.id, Modifier.width(220.dp))
-                Row(Modifier.padding(top = 8.dp)) {
-                    NoteButton(collection.data.notes["album:${album.key}"].orEmpty()) {
-                        collection.setNote("album:${album.key}", it)
-                    }
+                NoteButton(collection.data.notes["album:${album.key}"].orEmpty()) {
+                    collection.setNote("album:${album.key}", it)
                 }
                 Button(
                     onClick = { onPlay(album.tracks, 0, false) },
@@ -151,12 +197,15 @@ fun AlbumScreen(album: Album, onPlay: (List<Track>, Int, Boolean) -> Unit, colle
                         Text("${index + 1}. ${track.title}", Modifier.weight(1f).padding(end = 12.dp))
                         Text(clock(track.durationMs), color = Mist)
                     }
-                    Row {
+                    collection.data.notes["song:${track.id}"]?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, Modifier.fillMaxWidth(), color = Mist, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         NoteButton(collection.data.notes["song:${track.id}"].orEmpty()) {
                             collection.setNote("song:${track.id}", it)
                         }
-                        TextButton(onClick = { collection.toggleSong(track.id) }) {
-                            Text(if (track.id in collection.data.favoriteSongs) "♥" else "♡")
+                        FavoriteButton(track.id in collection.data.favoriteSongs, "${track.title} favorite") {
+                            collection.toggleSong(track.id)
                         }
                         PlaylistButton(track.id, collection)
                     }
