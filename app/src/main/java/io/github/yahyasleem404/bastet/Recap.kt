@@ -66,10 +66,10 @@ fun RecapScreen(close: () -> Unit) {
         item {
             Column(
                 Modifier.padding(top = 16.dp).fillMaxWidth().clip(RoundedCornerShape(Look.skin.corner))
-                    .background(Look.skin.card).padding(20.dp),
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Look.skin.slate, Look.skin.card))).padding(22.dp),
             ) {
-                Text("${all.sumOf { it.ms } / 60_000}", style = serif(56), color = Look.skin.onCard, lineHeight = 60.sp)
-                Text("minutes of music", color = Look.skin.cardLabel)
+                Text("${all.sumOf { it.ms } / 60_000}", style = serif(60), color = Look.skin.accent, lineHeight = 64.sp)
+                Text("MINUTES OF MUSIC", color = Look.skin.cardLabel, fontSize = 10.sp, letterSpacing = 1.8.sp)
                 val songs = all.filter { it.ms >= PLAY_MS }.distinctBy { Triple(it.title, it.band, it.album) }.size
                 Text(
                     "${count(plays, "play")} · ${count(songs, "different song")}",
