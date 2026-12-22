@@ -12,7 +12,7 @@ import org.json.JSONObject
 
 private fun JSONArray?.longs() = (0 until (this?.length() ?: 0)).map { this!!.getLong(it) }
 
-private fun JSONObject.names() = keys().asSequence().toList()
+private fun JSONObject.keysList() = keys().asSequence().toList()
 
 fun writeBackup(context: Context, uri: Uri, tracks: List<Track>) {
     val prefs = context.getSharedPreferences("bastet", Context.MODE_PRIVATE)
@@ -41,7 +41,7 @@ fun restoreBackup(context: Context, uri: Uri, tracks: List<Track>): String {
     val byName = tracks.associateBy { Triple(it.title, it.band, it.album) }
     val songIds = mutableMapOf<Long, Long>()
     val albumIds = mutableMapOf<Long, Long>()
-    known.names().forEach { key ->
+    known.keysList().forEach { key ->
         val t = known.getJSONArray(key)
         byName[Triple(t.getString(0), t.getString(1), t.getString(2))]?.let {
             songIds[key.toLong()] = it.id
@@ -54,10 +54,10 @@ fun restoreBackup(context: Context, uri: Uri, tracks: List<Track>): String {
     val collection = root.getJSONObject("collection")
     collection.put("favoriteSongs", songs(collection.optJSONArray("favoriteSongs").longs()))
     val playlists = collection.optJSONObject("playlists") ?: JSONObject()
-    playlists.names().forEach { playlists.put(it, songs(playlists.getJSONArray(it).longs())) }
+    playlists.keysList().forEach { playlists.put(it, songs(playlists.getJSONArray(it).longs())) }
     val notes = collection.optJSONObject("notes") ?: JSONObject()
     val moved = JSONObject()
-    notes.names().forEach { key ->
+    notes.keysList().forEach { key ->
         val value = notes.getString(key)
         val newKey = when {
             key.startsWith("song:") -> songIds[key.removePrefix("song:").toLongOrNull()]?.let { "song:$it" }
