@@ -1,5 +1,11 @@
 package io.github.yahyasleem404.bastet
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.media.audiofx.AudioEffect
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -107,7 +114,21 @@ fun NowPlaying(player: Player, close: () -> Unit) {
         Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(tint.wash, Night))).verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        TextButton(onClick = close, Modifier.align(Alignment.Start)) { Text("Close") }
+        val context = LocalContext.current
+        val equalizer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = close) { Text("Close") }
+            TextButton(onClick = {
+                val panel = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
+                    .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, PlaybackService.audioSession)
+                    .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
+                try {
+                    equalizer.launch(panel)
+                } catch (e: ActivityNotFoundException) {
+                    Toast.makeText(context, "This phone has no system equalizer", Toast.LENGTH_SHORT).show()
+                }
+            }) { Text("Equalizer") }
+        }
         now.albumId?.let { Cover(it, Modifier.padding(vertical = 20.dp).fillMaxWidth()) }
         Text(now.title, style = serif(30), textAlign = TextAlign.Center, lineHeight = 36.sp)
         Text(now.artist, Modifier.padding(top = 6.dp), color = tint.accent)

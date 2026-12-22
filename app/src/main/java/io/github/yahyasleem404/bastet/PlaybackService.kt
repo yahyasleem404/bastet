@@ -1,8 +1,12 @@
 package io.github.yahyasleem404.bastet
 
+import android.content.Intent
+import android.media.audiofx.AudioEffect
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.util.Util
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -12,15 +16,34 @@ import com.google.common.util.concurrent.ListenableFuture
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
 
+    companion object {
+        /** The audio session that equalizers attach to. */
+        var audioSession = 0
+            private set
+    }
+
+    /** Lets the phone's sound effects know when this player opens or closes its audio. */
+    private fun announce(action: String) = sendBroadcast(
+        Intent(action)
+            .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, audioSession)
+            .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
+            .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
+    )
+
     override fun onCreate() {
         super.onCreate()
         val attributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
-        val player = ExoPlayer.Builder(this)
+        // Float output keeps the full detail of 24-bit files.
+        val renderers = DefaultRenderersFactory(this).setEnableAudioFloatOutput(true)
+        val player = ExoPlayer.Builder(this, renderers)
             .setAudioAttributes(attributes, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
+        audioSession = Util.generateAudioSessionIdV21(this)
+        player.audioSessionId = audioSession
+        announce(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
         session = MediaSession.Builder(this, player).setCallback(object : MediaSession.Callback {
             override fun onAddMediaItems(
                 mediaSession: MediaSession,
@@ -35,6 +58,7 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
 
     override fun onDestroy() {
+        announce(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
         session?.run {
             player.release()
             release()
