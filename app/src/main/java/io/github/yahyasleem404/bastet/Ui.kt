@@ -98,7 +98,7 @@ fun BastetApp(
                             album != null -> AlbumScreen(album, onPlay, collection)
                             band != null -> BandScreen(band, onPlay, collection) { albumId = it }
                             tab == 0 -> HomeScreen(
-                                library, name, player?.let { rememberNow(it).trackId }, homeState,
+                                library, name, player?.let { rememberNow(it).trackId }, homeState, collection,
                                 query, { query = it }, { bandName = it },
                                 { bandName = it.band; albumId = it.id }, onPlay,
                             )

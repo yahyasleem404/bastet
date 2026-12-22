@@ -1,14 +1,17 @@
 package io.github.yahyasleem404.bastet
 
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -137,13 +140,16 @@ private fun Featured(album: Album, track: Track, onClick: () -> Unit) {
 
 @Composable
 fun HomeScreen(
-    library: List<Band>, name: String, playingId: Long?, state: LazyListState,
+    library: List<Band>, name: String, playingId: Long?, state: LazyListState, collection: CollectionStore,
     query: String, onQuery: (String) -> Unit,
     openBand: (String) -> Unit, openAlbum: (Album) -> Unit, onPlay: (List<Track>, Int, Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val skin = Look.skin
     val albums = remember(library) { library.flatMap { it.albums } }
+    val favoriteArtists = remember(library, collection.data.favoriteArtists) {
+        library.filter { it.name in collection.data.favoriteArtists }
+    }
     val lastId = playingId
         ?: context.getSharedPreferences("bastet", Context.MODE_PRIVATE).getLong("lastTrack", -1)
     val last = albums.firstNotNullOfOrNull { album ->
@@ -220,6 +226,29 @@ fun HomeScreen(
                             Cover(album.id, Modifier.fillMaxWidth())
                             Text(album.title, Modifier.padding(top = 6.dp), style = serif(16), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(album.band, color = Mist, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+            if (favoriteArtists.isNotEmpty()) item {
+                SectionTitle("Favorite artists")
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    favoriteArtists.forEach { artist ->
+                        Column(
+                            Modifier.width(96.dp).clickable { openBand(artist.name) },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Cover(artist.albums.last().id, Modifier.width(76.dp).clip(CircleShape))
+                            Text(
+                                artist.name,
+                                Modifier.padding(top = 6.dp),
+                                style = serif(15),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
