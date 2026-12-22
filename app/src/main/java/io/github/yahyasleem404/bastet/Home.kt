@@ -103,7 +103,14 @@ private fun Backdrop(modifier: Modifier) {
 
 @Composable
 private fun SectionTitle(text: String) {
-    Text(text, Modifier.padding(start = 24.dp, top = 24.dp, end = 24.dp, bottom = 12.dp), style = serif(23))
+    Column(Modifier.fillMaxWidth().padding(start = 24.dp, top = 28.dp, end = 24.dp, bottom = 13.dp)) {
+        Text(text.uppercase(), color = Ice, fontSize = 10.sp, letterSpacing = 2.sp)
+        Row(Modifier.padding(top = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(text, style = serif(25), color = Snow)
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.width(42.dp).height(1.dp).background(Ice.copy(alpha = .55f)))
+        }
+    }
 }
 
 @Composable
@@ -136,8 +143,10 @@ private fun QuoteCard(quote: String, author: String) {
 private fun Featured(album: Album, track: Track, onClick: () -> Unit) {
     val skin = Look.skin
     Row(
-        Modifier.padding(horizontal = 24.dp).fillMaxWidth().clip(RoundedCornerShape(skin.corner))
-            .background(skin.card).clickable(onClick = onClick).padding(14.dp),
+        Modifier.padding(horizontal = 24.dp).fillMaxWidth().clip(RoundedCornerShape(skin.corner + 4.dp))
+            .background(Brush.horizontalGradient(listOf(skin.card, skin.slate))).border(
+                1.dp, skin.accent.copy(alpha = .25f), RoundedCornerShape(skin.corner + 4.dp),
+            ).clickable(onClick = onClick).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (skin.id == "vinyl") {
