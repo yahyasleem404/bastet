@@ -61,9 +61,13 @@ class MainActivity : ComponentActivity() {
             remember {
                 Look.skin = Skins.find { it.id == prefs.getString("skin", null) } ?: WinterSkin
                 Look.coverColors = prefs.getBoolean("coverColors", true)
+                Look.uiSounds = prefs.getBoolean("uiSounds", true)
             }
-            LaunchedEffect(Look.skin, Look.coverColors) {
-                prefs.edit().putString("skin", Look.skin.id).putBoolean("coverColors", Look.coverColors).apply()
+            LaunchedEffect(Look.skin, Look.coverColors, Look.uiSounds) {
+                prefs.edit().putString("skin", Look.skin.id)
+                    .putBoolean("coverColors", Look.coverColors)
+                    .putBoolean("uiSounds", Look.uiSounds)
+                    .apply()
             }
             var folders by remember { mutableStateOf(prefs.getStringSet("folders", emptySet())!!.toSet()) }
             val library = remember(tracks, folders) { tracks?.let { buildLibrary(it, folders) } }

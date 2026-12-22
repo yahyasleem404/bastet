@@ -55,4 +55,5 @@ val Skins = listOf(WinterSkin, GrimoireSkin, VinylSkin)
 object Look {
     var skin by mutableStateOf(WinterSkin)
     var coverColors by mutableStateOf(true)
+    var uiSounds by mutableStateOf(true)
 }

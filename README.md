@@ -12,7 +12,7 @@ Artists, all albums, discography pages, now-playing screen with high-resolution 
 Liner notes, ratings and collector stats.
 
 ## Also in Bastet
-Backup and restore, Bastet Wrapped, album of the day, sleep timer and missing-album lists.
+Backup and restore, Bastet Wrapped, album of the day, sleep timer, missing-album lists and optional theme-matched interface sounds.
 
 ## Credits
 Developed by Yahya and Claude. Fonts: Cormorant Garamond, IM Fell English and Fraunces, under the SIL Open Font License (see `licenses/`).

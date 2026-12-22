@@ -84,7 +84,7 @@ fun BastetApp(
     MaterialTheme(colorScheme = scheme) {
         val tint = rememberTint(player?.let { rememberNow(it).albumId })
         Tinted(tint) {
-            Surface(Modifier.fillMaxSize(), color = Night, contentColor = Snow) {
+            Surface(Modifier.fillMaxSize().uiSoundEffects(), color = Night, contentColor = Snow) {
                 Column(Modifier.background(Brush.verticalGradient(listOf(tint.wash, Night))).safeDrawingPadding()) {
                     if (playingOpen && player != null) {
                         NowPlaying(

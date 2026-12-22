@@ -97,6 +97,18 @@ fun SettingsScreen(
             }
             Switch(checked = Look.coverColors, onCheckedChange = null)
         }
+        Row(
+            Modifier.fillMaxWidth()
+                .toggleable(value = Look.uiSounds, role = Role.Switch) { Look.uiSounds = it }
+                .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f).padding(end = 14.dp)) {
+                Text("Interface sounds")
+                Text("Theme-matched chimes for taps and selections", color = Mist, fontSize = 12.sp)
+            }
+            Switch(checked = Look.uiSounds, onCheckedChange = null)
+        }
 
         HorizontalDivider(color = Line)
         Text("Library", Modifier.padding(top = 20.dp, bottom = 8.dp), style = serif(22))
