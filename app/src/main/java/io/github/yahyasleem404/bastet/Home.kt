@@ -1,6 +1,7 @@
 package io.github.yahyasleem404.bastet
 
 import android.content.Context
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalContext
@@ -56,8 +58,8 @@ private fun Backdrop(modifier: Modifier) {
         }
         when (skin.id) {
             "winter" -> {
-                drawRect(Color(0xFF1D2A37))
-                ridge(Color(0xFF2B3D4D), 0f to .68f, .2f to .29f, .36f to .62f, .56f to .2f, .8f to .68f, 1f to .4f)
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF304454), Color(0xFF1D2A37))))
+                ridge(Color(0xFF3B5265), 0f to .68f, .2f to .29f, .36f to .62f, .56f to .2f, .8f to .68f, 1f to .4f)
                 ridge(skin.night, 0f to .87f, .28f to .72f, .54f to .84f, 1f to .76f)
                 for (i in 0 until 46) {
                     val at = Offset((i * 83 % 390) / 390f * w, (i * 47 % 190) / 190f * h)
@@ -88,6 +90,32 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
+private fun QuoteCard(quote: String, author: String) {
+    val skin = Look.skin
+    val shape = RoundedCornerShape(skin.corner + 4.dp)
+    Surface(
+        modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp).fillMaxWidth(),
+        shape = shape,
+        color = skin.slate,
+        contentColor = skin.snow,
+        tonalElevation = 4.dp,
+        shadowElevation = 12.dp,
+        border = BorderStroke(1.dp, skin.accent.copy(alpha = .28f)),
+    ) {
+        Column(
+            Modifier.background(Brush.verticalGradient(listOf(skin.slate, skin.night))).padding(18.dp),
+        ) {
+            Text("A thought for the day", color = skin.cardLabel, fontSize = 11.sp)
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.Top) {
+                Text("“", style = serif(40), color = Ice, lineHeight = 42.sp)
+                Text(quote, Modifier.weight(1f).padding(start = 8.dp, top = 4.dp), style = serif(20), lineHeight = 27.sp)
+            }
+            Text(author, Modifier.align(Alignment.End).padding(top = 10.dp), color = skin.cardLabel, fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
 private fun Featured(album: Album, track: Track, onClick: () -> Unit) {
     val skin = Look.skin
     Row(
@@ -96,7 +124,6 @@ private fun Featured(album: Album, track: Track, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (skin.id == "vinyl") {
-            // The cover sits as the label of a record.
             Box(Modifier.size(96.dp).clip(CircleShape).background(Color(0xFF111111)), Alignment.Center) {
                 Box(Modifier.size(80.dp).border(1.dp, Color(0xFF2A2A2A), CircleShape))
                 Cover(album.id, Modifier.width(50.dp).clip(CircleShape))
@@ -137,6 +164,19 @@ fun HomeScreen(
     }
     val (quote, author) = quoteOfTheDay()
     val search = query.trim()
+    val bands = remember(library, search) {
+        if (search.isEmpty()) emptyList() else library.asSequence()
+            .filter { it.name.contains(search, ignoreCase = true) }.take(10).toList()
+    }
+    val found = remember(albums, search) {
+        if (search.isEmpty()) emptyList() else albums.asSequence()
+            .filter { it.title.contains(search, ignoreCase = true) }.take(15).toList()
+    }
+    val songs = remember(albums, search) {
+        if (search.isEmpty()) emptyList() else albums.asSequence()
+            .flatMap { album -> album.tracks.asSequence().mapIndexed { index, track -> Triple(album, index, track) } }
+            .filter { it.third.title.contains(search, ignoreCase = true) }.take(30).toList()
+    }
 
     LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
@@ -166,10 +206,6 @@ fun HomeScreen(
             }
         }
         if (search.isNotEmpty()) {
-            val bands = library.filter { it.name.contains(search, ignoreCase = true) }.take(10)
-            val found = albums.filter { it.title.contains(search, ignoreCase = true) }.take(15)
-            val songs = albums.flatMap { a -> a.tracks.mapIndexed { i, t -> Triple(a, i, t) } }
-                .filter { it.third.title.contains(search, ignoreCase = true) }.take(30)
             if (bands.isEmpty() && found.isEmpty() && songs.isEmpty()) {
                 item { Text("Nothing matches that.", Modifier.padding(24.dp), color = Mist) }
             }
@@ -179,15 +215,9 @@ fun HomeScreen(
                 ResultRow(track.title, "Song · ${album.band}") { onPlay(album.tracks, index, false) }
             }
         } else {
-            item {
-                Column(Modifier.padding(horizontal = 24.dp, vertical = 14.dp)) {
-                    Text(quote, style = serif(19), lineHeight = 26.sp)
-                    Text(author, Modifier.padding(top = 4.dp), color = Mist, fontSize = 12.sp)
-                }
-            }
+            item { QuoteCard(quote, author) }
             if (last != null) item {
                 Featured(last.first, last.first.tracks[last.second]) {
-                    // A song already loaded keeps playing from where it is.
                     if (playingId != lastId) onPlay(last.first.tracks, last.second, false)
                     else openAlbum(last.first)
                 }
