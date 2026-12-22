@@ -85,7 +85,15 @@ fun BastetApp(
             Surface(Modifier.fillMaxSize(), color = Night, contentColor = Snow) {
                 Column(Modifier.background(Brush.verticalGradient(listOf(tint.wash, Night))).safeDrawingPadding()) {
                     if (playingOpen && player != null) {
-                        NowPlaying(player, collection) { playingOpen = false }
+                        NowPlaying(
+                            player, collection,
+                            close = { playingOpen = false },
+                            openArtist = {
+                                playingOpen = false
+                                bandName = it
+                                albumId = null
+                            },
+                        )
                         return@Column
                     }
                     Box(Modifier.weight(1f).fillMaxWidth()) {

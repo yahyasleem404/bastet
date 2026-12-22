@@ -241,7 +241,7 @@ fun HomeScreen(
                             Modifier.width(96.dp).clickable { openBand(artist.name) },
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Cover(artist.albums.last().id, Modifier.width(76.dp).clip(CircleShape))
+                            Cover(artist.albums.last().id, Modifier.width(76.dp))
                             Text(
                                 artist.name,
                                 Modifier.padding(top = 6.dp),

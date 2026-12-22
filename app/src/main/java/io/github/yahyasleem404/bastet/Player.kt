@@ -99,7 +99,9 @@ fun MiniPlayer(player: Player, expand: () -> Unit) {
 }
 
 @Composable
-fun NowPlaying(player: Player, collection: CollectionStore, close: () -> Unit) {
+fun NowPlaying(
+    player: Player, collection: CollectionStore, close: () -> Unit, openArtist: (String) -> Unit,
+) {
     val now = rememberNow(player)
     var position by remember { mutableLongStateOf(player.currentPosition) }
     var duration by remember { mutableLongStateOf(0L) }
@@ -156,7 +158,11 @@ fun NowPlaying(player: Player, collection: CollectionStore, close: () -> Unit) {
                 TextButton(onClick = { showLyrics = !showLyrics }) { Text(if (showLyrics) "Show cover" else "Lyrics") }
             }
             Text(now.title, style = serif(30), textAlign = TextAlign.Center, lineHeight = 36.sp)
-            Text(now.artist, Modifier.padding(top = 6.dp), color = tint.accent)
+            Text(
+                now.artist,
+                Modifier.padding(top = 6.dp).clickable { openArtist(now.artist) },
+                color = tint.accent,
+            )
             Text(now.album, color = Mist, fontSize = 13.sp)
             now.trackId?.let { id ->
                 NoteButton(collection.data.notes["song:$id"].orEmpty()) {

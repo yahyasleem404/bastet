@@ -157,8 +157,15 @@ fun BandScreen(
             Column {
                 Cover(band.albums.last().id, Modifier.padding(top = 16.dp).fillMaxWidth(0.7f).align(Alignment.CenterHorizontally))
                 Header(band.name, "${count(band.albums.size, "album")} · ${count(tracks.size, "track")} · $minutes min$span")
-                NoteButton(collection.data.notes["artist:${band.name}"].orEmpty()) {
-                    collection.setNote("artist:${band.name}", it)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        NoteButton(collection.data.notes["artist:${band.name}"].orEmpty()) {
+                            collection.setNote("artist:${band.name}", it)
+                        }
+                    }
+                    FavoriteButton(band.name in collection.data.favoriteArtists, band.name) {
+                        collection.toggleArtist(band.name)
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(onClick = { onPlay(tracks, 0, false) }, Modifier.weight(1f)) { Text("Play all") }
