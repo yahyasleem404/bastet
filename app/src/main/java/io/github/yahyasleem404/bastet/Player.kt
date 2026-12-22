@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -24,14 +25,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 data class Now(
+    val trackId: Long?,
     val title: String, val artist: String, val album: String, val albumId: Long?,
     val playing: Boolean, val shuffle: Boolean, val repeat: Int,
 )
 
 private fun read(p: Player) = Now(
+    trackId = p.currentMediaItem?.mediaId?.toLongOrNull(),
     title = p.mediaMetadata.title?.toString().orEmpty(),
     artist = p.mediaMetadata.artist?.toString().orEmpty(),
     album = p.mediaMetadata.albumTitle?.toString().orEmpty(),
@@ -129,7 +134,27 @@ fun NowPlaying(player: Player, close: () -> Unit) {
                 }
             }) { Text("Equalizer") }
         }
-        now.albumId?.let { Cover(it, Modifier.padding(vertical = 20.dp).fillMaxWidth()) }
+        val lyrics by produceState<String?>(null, now.trackId) {
+            value = null
+            value = now.trackId?.let { id -> withContext(Dispatchers.IO) { readLyrics(context, id) } }
+        }
+        var showLyrics by rememberSaveable { mutableStateOf(false) }
+        val words = lyrics
+        if (showLyrics && words != null) {
+            // Scrolls on its own so the controls below stay in reach.
+            key(now.trackId) {
+                Text(
+                    words,
+                    Modifier.padding(vertical = 20.dp).fillMaxWidth().height(340.dp).verticalScroll(rememberScrollState()),
+                    textAlign = TextAlign.Center, fontSize = 17.sp, lineHeight = 28.sp,
+                )
+            }
+        } else {
+            now.albumId?.let { Cover(it, Modifier.padding(vertical = 20.dp).fillMaxWidth()) }
+        }
+        if (words != null) {
+            TextButton(onClick = { showLyrics = !showLyrics }) { Text(if (showLyrics) "Show cover" else "Lyrics") }
+        }
         Text(now.title, style = serif(30), textAlign = TextAlign.Center, lineHeight = 36.sp)
         Text(now.artist, Modifier.padding(top = 6.dp), color = tint.accent)
         Text(now.album, color = Mist, fontSize = 13.sp)
