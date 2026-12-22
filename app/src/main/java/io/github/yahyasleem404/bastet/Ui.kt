@@ -31,6 +31,7 @@ fun BastetApp(
     val homeState = rememberLazyListState()
     var query by rememberSaveable { mutableStateOf("") }
     val albumsState = rememberLazyGridState()
+    val collection = rememberCollectionStore()
 
     val band = library?.find { it.name == bandName }
     val album = band?.albums?.find { it.id == albumId }
@@ -62,54 +63,55 @@ fun BastetApp(
         onSurface = Snow, onSurfaceVariant = Mist, outline = Mist, surfaceContainerHighest = Slate,
     )
     MaterialTheme(colorScheme = scheme) {
-        // The whole app takes its color from the song that is loaded.
         val tint = rememberTint(player?.let { rememberNow(it).albumId })
         Tinted(tint) {
-        Surface(Modifier.fillMaxSize(), color = Night, contentColor = Snow) {
-            Column(Modifier.background(Brush.verticalGradient(listOf(tint.wash, Night))).safeDrawingPadding()) {
-                if (playingOpen && player != null) {
-                    NowPlaying(player) { playingOpen = false }
-                    return@Column
-                }
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    when {
-                        !allowed -> Message("Bastet needs access to your music files.", "Allow access", onAllow)
-                        library == null -> Message("Reading your shelf…")
-                        choosing -> FoldersScreen(tracks, folders, onFolders) { choosing = false }
-                        tab == 3 -> SettingsScreen(name, onName, folders.size) { choosing = true }
-                        library.isEmpty() -> Message("No music found here.", "Choose folders") { choosing = true }
-                        album != null -> AlbumScreen(album, onPlay)
-                        band != null -> BandScreen(band, onPlay) { albumId = it }
-                        tab == 0 -> HomeScreen(
-                            library, name, player?.let { rememberNow(it).trackId }, homeState,
-                            query, { query = it }, { bandName = it },
-                            { bandName = it.band; albumId = it.id }, onPlay,
-                        )
-                        tab == 2 -> AlbumsScreen(library, albumsState, sort, { sort = it }) {
-                            bandName = it.band
-                            albumId = it.id
-                        }
-                        else -> ArtistsScreen(library, artistsState) { bandName = it }
+            Surface(Modifier.fillMaxSize(), color = Night, contentColor = Snow) {
+                Column(Modifier.background(Brush.verticalGradient(listOf(tint.wash, Night))).safeDrawingPadding()) {
+                    if (playingOpen && player != null) {
+                        NowPlaying(player, collection) { playingOpen = false }
+                        return@Column
                     }
-                }
-                if (player != null) MiniPlayer(player) { playingOpen = true }
-                NavigationBar(containerColor = Color.Transparent, windowInsets = WindowInsets(0.dp)) {
-                    listOf("Home", "Artists", "Albums", "Settings").forEachIndexed { index, label ->
-                        NavigationBarItem(
-                            selected = tab == index,
-                            onClick = {
-                                tab = index
-                                bandName = null
-                                albumId = null
-                                choosing = false
-                            },
-                            icon = {},
-                            label = { Text(label) },
-                        )
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        when {
+                            !allowed -> Message("Bastet needs access to your music files.", "Allow access", onAllow)
+                            library == null -> Message("Reading your shelf…")
+                            choosing -> FoldersScreen(tracks, folders, onFolders) { choosing = false }
+                            tab == 5 -> SettingsScreen(name, onName, folders.size) { choosing = true }
+                            library.isEmpty() -> Message("No music found here.", "Choose folders") { choosing = true }
+                            album != null -> AlbumScreen(album, onPlay, collection)
+                            band != null -> BandScreen(band, onPlay, collection) { albumId = it }
+                            tab == 0 -> HomeScreen(
+                                library, name, player?.let { rememberNow(it).trackId }, homeState,
+                                query, { query = it }, { bandName = it },
+                                { bandName = it.band; albumId = it.id }, onPlay,
+                            )
+                            tab == 2 -> AlbumsScreen(library, albumsState, sort, { sort = it }) {
+                                bandName = it.band
+                                albumId = it.id
+                            }
+                            tab == 3 -> FavoritesScreen(library, tracks, collection, onPlay) { bandName = it }
+                            tab == 4 -> PlaylistsScreen(tracks, collection, onPlay)
+                            else -> ArtistsScreen(library, artistsState) { bandName = it }
+                        }
+                    }
+                    if (player != null) MiniPlayer(player) { playingOpen = true }
+                    NavigationBar(containerColor = Color.Transparent, windowInsets = WindowInsets(0.dp)) {
+                        listOf("Home", "Artists", "Albums", "Favorites", "Playlists", "Settings").forEachIndexed { index, label ->
+                            NavigationBarItem(
+                                selected = tab == index,
+                                onClick = {
+                                    tab = index
+                                    bandName = null
+                                    albumId = null
+                                    choosing = false
+                                },
+                                icon = {},
+                                label = { Text(label) },
+                            )
+                        }
                     }
                 }
             }
-        }
         }
     }
 }

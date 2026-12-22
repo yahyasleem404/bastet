@@ -85,7 +85,10 @@ fun AlbumsScreen(
 }
 
 @Composable
-fun BandScreen(band: Band, onPlay: (List<Track>, Int, Boolean) -> Unit, open: (Long) -> Unit) {
+fun BandScreen(
+    band: Band, onPlay: (List<Track>, Int, Boolean) -> Unit,
+    collection: CollectionStore, open: (Long) -> Unit,
+) {
     val tracks = band.tracks
     val years = band.albums.map { it.year }.filter { it > 0 }
     val span = when {
@@ -99,6 +102,14 @@ fun BandScreen(band: Band, onPlay: (List<Track>, Int, Boolean) -> Unit, open: (L
             Column {
                 Cover(band.albums.last().id, Modifier.padding(top = 16.dp).fillMaxWidth(0.7f).align(Alignment.CenterHorizontally))
                 Header(band.name, "${count(band.albums.size, "album")} · ${count(tracks.size, "track")} · $minutes min$span")
+                Row {
+                    TextButton(onClick = { collection.toggleArtist(band.name) }) {
+                        Text(if (band.name in collection.data.favoriteArtists) "♥ Favorite artist" else "♡ Favorite artist")
+                    }
+                    NoteButton(collection.data.notes["artist:${band.name}"].orEmpty()) {
+                        collection.setNote("artist:${band.name}", it)
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(onClick = { onPlay(tracks, 0, false) }, Modifier.weight(1f)) { Text("Play all") }
                     OutlinedButton(onClick = { onPlay(tracks, 0, true) }, Modifier.weight(1f)) { Text("Shuffle") }
@@ -114,26 +125,45 @@ fun BandScreen(band: Band, onPlay: (List<Track>, Int, Boolean) -> Unit, open: (L
 }
 
 @Composable
-fun AlbumScreen(album: Album, onPlay: (List<Track>, Int, Boolean) -> Unit) {
+fun AlbumScreen(album: Album, onPlay: (List<Track>, Int, Boolean) -> Unit, collection: CollectionStore) {
     val tint = rememberTint(album.id)
     Tinted(tint) {
-    LazyColumn(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(tint.wash, Night))), contentPadding = PaddingValues(horizontal = 24.dp)) {
-        item {
-            Header(album.title, album.band + if (album.year > 0) " · ${album.year}" else "")
-            Cover(album.id, Modifier.width(220.dp))
-            Button(
-                onClick = { onPlay(album.tracks, 0, false) },
-                Modifier.fillMaxWidth().padding(vertical = 16.dp).height(52.dp),
-            ) { Text("Play the whole album") }
-        }
-        itemsIndexed(album.tracks, key = { _, t -> t.id }) { index, track ->
-            Row(Modifier.fillMaxWidth().clickable { onPlay(album.tracks, index, false) }.padding(vertical = 14.dp)) {
-                Text("${index + 1}. ${track.title}", Modifier.weight(1f).padding(end = 12.dp))
-                Text(clock(track.durationMs), color = Mist)
+        LazyColumn(
+            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(tint.wash, Night))),
+            contentPadding = PaddingValues(horizontal = 24.dp),
+        ) {
+            item {
+                Header(album.title, album.band + if (album.year > 0) " · ${album.year}" else "")
+                Cover(album.id, Modifier.width(220.dp))
+                Row(Modifier.padding(top = 8.dp)) {
+                    NoteButton(collection.data.notes["album:${album.key}"].orEmpty()) {
+                        collection.setNote("album:${album.key}", it)
+                    }
+                }
+                Button(
+                    onClick = { onPlay(album.tracks, 0, false) },
+                    Modifier.fillMaxWidth().padding(vertical = 12.dp).height(52.dp),
+                ) { Text("Play the whole album") }
             }
-            HorizontalDivider(color = Line)
+            itemsIndexed(album.tracks, key = { _, t -> t.id }) { index, track ->
+                Column {
+                    Row(Modifier.fillMaxWidth().clickable { onPlay(album.tracks, index, false) }.padding(top = 14.dp)) {
+                        Text("${index + 1}. ${track.title}", Modifier.weight(1f).padding(end = 12.dp))
+                        Text(clock(track.durationMs), color = Mist)
+                    }
+                    Row {
+                        NoteButton(collection.data.notes["song:${track.id}"].orEmpty()) {
+                            collection.setNote("song:${track.id}", it)
+                        }
+                        TextButton(onClick = { collection.toggleSong(track.id) }) {
+                            Text(if (track.id in collection.data.favoriteSongs) "♥" else "♡")
+                        }
+                        PlaylistButton(track.id, collection)
+                    }
+                    HorizontalDivider(color = Line)
+                }
+            }
         }
-    }
     }
 }
 
@@ -154,7 +184,6 @@ fun FoldersScreen(tracks: List<Track>, chosen: Set<String>, onChange: (Set<Strin
             val inherited = chosen.any { it != folder && folder.startsWith(it) }
             val ticked = inherited || folder in chosen
             fun toggle() {
-                // Ticking a parent replaces any ticks inside it.
                 onChange(if (ticked) chosen - folder else chosen.filterNot { it.startsWith(folder) }.toSet() + folder)
             }
             Row(
