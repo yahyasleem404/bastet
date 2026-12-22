@@ -1,0 +1,58 @@
+package io.github.yahyasleem404.bastet
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+@OptIn(ExperimentalTextApi::class)
+private fun variable(res: Int) = FontFamily(
+    Font(res, FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontVariation.weight(600)))
+)
+
+/** Everything that differs between themes. */
+class Skin(
+    val id: String, val label: String, val about: String,
+    val night: Color, val slate: Color, val line: Color, val snow: Color, val mist: Color, val accent: Color,
+    val card: Color, val onCard: Color, val cardMuted: Color, val cardLabel: Color,
+    val corner: Dp, val coverBorder: Color?, val heading: FontFamily, val headingWeight: FontWeight,
+    val continueLabel: String, val recentLabel: String, val forgottenLabel: String,
+)
+
+val WinterSkin = Skin(
+    "winter", "Winter", "Snow, mountains and frosted cards",
+    Color(0xFF0D1217), Color(0xFF161E26), Color(0xFF222D37), Color(0xFFDCE4EA), Color(0xFF8D9DAC), Color(0xFFA9CBE0),
+    Color(0x1AA9CBE0), Color(0xFFDCE4EA), Color(0xFF8D9DAC), Color(0xFFA9CBE0),
+    14.dp, null, variable(R.font.cormorant), FontWeight.SemiBold,
+    "Continue listening", "Recently added", "Under the snow",
+)
+
+val GrimoireSkin = Skin(
+    "grimoire", "Grimoire", "Black, parchment and old-book type",
+    Color(0xFF0E0A08), Color(0xFF1C130E), Color(0xFF3A2C1C), Color(0xFFE6D8B8), Color(0xFFA8946C), Color(0xFFD9B36C),
+    Color(0xFFE6D8B8), Color(0xFF241A10), Color(0xFF5A4A30), Color(0xFF6E2A1E),
+    0.dp, Color(0xFFB08D57), FontFamily(Font(R.font.fell)), FontWeight.Normal,
+    "Where you left off", "Newly inscribed", "Forgotten pages",
+)
+
+val VinylSkin = Skin(
+    "vinyl", "Vinyl shelf", "Warm wood, record spines and a turntable",
+    Color(0xFF2A1A10), Color(0xFF4A2F1C), Color(0xFF5A3D28), Color(0xFFF3E3C6), Color(0xFFC3A983), Color(0xFFD9A441),
+    Color(0xFF3A2517), Color(0xFFF3E3C6), Color(0xFFC3A983), Color(0xFFD9A441),
+    8.dp, null, variable(R.font.fraunces), FontWeight.SemiBold,
+    "On the turntable", "New in the crate", "Gathering dust",
+)
+
+val Skins = listOf(WinterSkin, GrimoireSkin, VinylSkin)
+
+object Look {
+    var skin by mutableStateOf(WinterSkin)
+    var coverColors by mutableStateOf(true)
+}

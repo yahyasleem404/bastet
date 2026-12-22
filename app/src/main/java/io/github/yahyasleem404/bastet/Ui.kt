@@ -19,7 +19,7 @@ import androidx.media3.common.Player
 fun BastetApp(
     library: List<Band>?, tracks: List<Track>, folders: Set<String>, allowed: Boolean, player: Player?,
     onFolders: (Set<String>) -> Unit, onAllow: () -> Unit, onPlay: (List<Track>, Int, Boolean) -> Unit,
-    openPlayer: Boolean, onPlayerOpened: () -> Unit,
+    openPlayer: Boolean, onPlayerOpened: () -> Unit, name: String, onName: (String) -> Unit,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var bandName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -28,6 +28,8 @@ fun BastetApp(
     var playingOpen by rememberSaveable { mutableStateOf(false) }
     var sort by rememberSaveable { mutableIntStateOf(0) }
     val artistsState = rememberLazyListState()
+    val homeState = rememberLazyListState()
+    var query by rememberSaveable { mutableStateOf("") }
     val albumsState = rememberLazyGridState()
 
     val band = library?.find { it.name == bandName }
@@ -46,14 +48,20 @@ fun BastetApp(
             choosing -> choosing = false
             albumId != null -> {
                 albumId = null
-                if (tab == 1) bandName = null
+                if (tab != 1) bandName = null
             }
             else -> bandName = null
         }
     }
-    BackHandler(enabled = playingOpen || choosing || bandName != null) { back() }
+    BackHandler(enabled = playingOpen || choosing || bandName != null || tab != 0) {
+        if (!playingOpen && !choosing && bandName == null) tab = 0 else back()
+    }
 
-    MaterialTheme(colorScheme = darkColorScheme(background = Night, surface = Night, primary = Ice, onPrimary = Night)) {
+    val scheme = darkColorScheme(
+        background = Night, surface = Night, primary = Ice, onPrimary = Night,
+        onSurface = Snow, onSurfaceVariant = Mist, outline = Mist, surfaceContainerHighest = Slate,
+    )
+    MaterialTheme(colorScheme = scheme) {
         // The whole app takes its color from the song that is loaded.
         val tint = rememberTint(player?.let { rememberNow(it).albumId })
         Tinted(tint) {
@@ -68,19 +76,25 @@ fun BastetApp(
                         !allowed -> Message("Bastet needs access to your music files.", "Allow access", onAllow)
                         library == null -> Message("Reading your shelf…")
                         choosing -> FoldersScreen(tracks, folders, onFolders) { choosing = false }
+                        tab == 3 -> SettingsScreen(name, onName, folders.size) { choosing = true }
                         library.isEmpty() -> Message("No music found here.", "Choose folders") { choosing = true }
                         album != null -> AlbumScreen(album, onPlay)
                         band != null -> BandScreen(band, onPlay) { albumId = it }
-                        tab == 1 -> AlbumsScreen(library, albumsState, sort, { sort = it }) {
+                        tab == 0 -> HomeScreen(
+                            library, name, player?.let { rememberNow(it).trackId }, homeState,
+                            query, { query = it }, { bandName = it },
+                            { bandName = it.band; albumId = it.id }, onPlay,
+                        )
+                        tab == 2 -> AlbumsScreen(library, albumsState, sort, { sort = it }) {
                             bandName = it.band
                             albumId = it.id
                         }
-                        else -> ArtistsScreen(library, artistsState, { choosing = true }) { bandName = it }
+                        else -> ArtistsScreen(library, artistsState) { bandName = it }
                     }
                 }
                 if (player != null) MiniPlayer(player) { playingOpen = true }
                 NavigationBar(containerColor = Color.Transparent, windowInsets = WindowInsets(0.dp)) {
-                    listOf("Artists", "Albums").forEachIndexed { index, label ->
+                    listOf("Home", "Artists", "Albums", "Settings").forEachIndexed { index, label ->
                         NavigationBarItem(
                             selected = tab == index,
                             onClick = {

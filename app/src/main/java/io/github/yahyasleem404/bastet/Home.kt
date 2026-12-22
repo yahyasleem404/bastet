@@ -1,0 +1,226 @@
+package io.github.yahyasleem404.bastet
+
+import android.content.Context
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+private fun greeting(name: String): String {
+    val part = when (LocalTime.now().hour) {
+        in 5..11 -> "Good morning"
+        in 12..16 -> "Good afternoon"
+        else -> "Good evening"
+    }
+    return if (name.isBlank()) part else "$part, ${name.trim()}"
+}
+
+/** The picture behind the greeting. */
+@Composable
+private fun Backdrop(modifier: Modifier) {
+    val skin = Look.skin
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        fun ridge(color: Color, vararg points: Pair<Float, Float>) {
+            val path = Path().apply {
+                moveTo(0f, h)
+                points.forEach { (x, y) -> lineTo(x * w, y * h) }
+                lineTo(w, h)
+                close()
+            }
+            drawPath(path, color)
+        }
+        when (skin.id) {
+            "winter" -> {
+                drawRect(Color(0xFF1D2A37))
+                ridge(Color(0xFF2B3D4D), 0f to .68f, .2f to .29f, .36f to .62f, .56f to .2f, .8f to .68f, 1f to .4f)
+                ridge(skin.night, 0f to .87f, .28f to .72f, .54f to .84f, 1f to .76f)
+                for (i in 0 until 46) {
+                    val at = Offset((i * 83 % 390) / 390f * w, (i * 47 % 190) / 190f * h)
+                    drawCircle(Color.White.copy(alpha = .65f), (1 + i % 3 * .6f) * density, at)
+                }
+            }
+            "vinyl" -> {
+                val colors = listOf(0xFF8A4B2A, 0xFFD9A441, 0xFF4F5D3A, 0xFF6B2F2F, 0xFFD8C3A0, 0xFF355060).map { Color(it) }
+                var x = 0f
+                var i = 0
+                while (x < w) {
+                    val width = (12 + i * 7 % 13) * density
+                    val height = h * (.34f + (i * 11 % 24) / 100f)
+                    drawRect(colors[i % colors.size].copy(alpha = .55f), Offset(x, h - height), Size(width, height))
+                    x += width + 3 * density
+                    i++
+                }
+                drawRect(Color(0xFF7A4E2C), Offset(0f, h - 7 * density), Size(w, 7 * density))
+            }
+            else -> Unit
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, Modifier.padding(start = 24.dp, top = 24.dp, end = 24.dp, bottom = 12.dp), style = serif(23))
+}
+
+@Composable
+private fun Featured(album: Album, track: Track, onClick: () -> Unit) {
+    val skin = Look.skin
+    Row(
+        Modifier.padding(horizontal = 24.dp).fillMaxWidth().clip(RoundedCornerShape(skin.corner))
+            .background(skin.card).clickable(onClick = onClick).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (skin.id == "vinyl") {
+            // The cover sits as the label of a record.
+            Box(Modifier.size(96.dp).clip(CircleShape).background(Color(0xFF111111)), Alignment.Center) {
+                Box(Modifier.size(80.dp).border(1.dp, Color(0xFF2A2A2A), CircleShape))
+                Cover(album.id, Modifier.width(50.dp).clip(CircleShape))
+            }
+        } else {
+            Cover(album.id, Modifier.width(92.dp))
+        }
+        Column(Modifier.padding(start = 14.dp)) {
+            Text(skin.continueLabel, color = skin.cardLabel, fontSize = 12.sp)
+            Text(track.title, style = serif(22), color = skin.onCard, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("${album.title} · ${album.band}", color = skin.cardMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+private fun lastHeard(context: Context, album: Album): Long {
+    val prefs = context.getSharedPreferences("bastet", Context.MODE_PRIVATE)
+    return album.tracks.maxOf { prefs.getLong("at_${it.id}", 0) }
+}
+
+@Composable
+fun HomeScreen(
+    library: List<Band>, name: String, playingId: Long?, state: LazyListState,
+    query: String, onQuery: (String) -> Unit,
+    openBand: (String) -> Unit, openAlbum: (Album) -> Unit, onPlay: (List<Track>, Int, Boolean) -> Unit,
+) {
+    val context = LocalContext.current
+    val skin = Look.skin
+    val albums = remember(library) { library.flatMap { it.albums } }
+    val lastId = playingId
+        ?: context.getSharedPreferences("bastet", Context.MODE_PRIVATE).getLong("lastTrack", -1)
+    val last = albums.firstNotNullOfOrNull { album ->
+        album.tracks.indexOfFirst { it.id == lastId }.takeIf { it >= 0 }?.let { album to it }
+    }
+    val recent = remember(albums) { albums.sortedByDescending { it.added }.take(3) }
+    val forgotten = remember(albums, playingId) {
+        albums.map { it to lastHeard(context, it) }.sortedBy { it.second }.take(3)
+    }
+    val (quote, author) = quoteOfTheDay()
+    val search = query.trim()
+
+    LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PaddingValues(bottom = 24.dp)) {
+        item {
+            val frame = if (skin.id == "grimoire") {
+                Modifier.padding(14.dp).border(1.dp, skin.coverBorder!!).padding(4.dp).border(1.dp, skin.coverBorder)
+            } else Modifier
+            Box(frame.fillMaxWidth()) {
+                Backdrop(Modifier.matchParentSize())
+                Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 20.dp)) {
+                    Text(greeting(name), style = serif(30), lineHeight = 36.sp)
+                    val owned = count(albums.size, "album")
+                    Text(
+                        if (skin.id == "grimoire") "Being a collection of $owned" else "$owned on your shelf",
+                        color = Ice, fontSize = 13.sp,
+                    )
+                    OutlinedTextField(
+                        query, onQuery, Modifier.fillMaxWidth().padding(top = 14.dp),
+                        singleLine = true, shape = RoundedCornerShape(skin.corner * 2),
+                        placeholder = { Text("Search bands, albums, songs") },
+                        trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { onQuery("") }) { Text("Clear") } },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            unfocusedContainerColor = skin.night.copy(alpha = .8f),
+                            focusedContainerColor = skin.night.copy(alpha = .9f),
+                        ),
+                    )
+                }
+            }
+        }
+        if (search.isNotEmpty()) {
+            val bands = library.filter { it.name.contains(search, ignoreCase = true) }.take(10)
+            val found = albums.filter { it.title.contains(search, ignoreCase = true) }.take(15)
+            val songs = albums.flatMap { a -> a.tracks.mapIndexed { i, t -> Triple(a, i, t) } }
+                .filter { it.third.title.contains(search, ignoreCase = true) }.take(30)
+            if (bands.isEmpty() && found.isEmpty() && songs.isEmpty()) {
+                item { Text("Nothing matches that.", Modifier.padding(24.dp), color = Mist) }
+            }
+            items(bands) { ResultRow(it.name, "Artist") { openBand(it.name) } }
+            items(found) { ResultRow(it.title, "Album · ${it.band}") { openAlbum(it) } }
+            items(songs) { (album, index, track) ->
+                ResultRow(track.title, "Song · ${album.band}") { onPlay(album.tracks, index, false) }
+            }
+        } else {
+            item {
+                Column(Modifier.padding(horizontal = 24.dp, vertical = 14.dp)) {
+                    Text(quote, style = serif(19), lineHeight = 26.sp)
+                    Text(author, Modifier.padding(top = 4.dp), color = Mist, fontSize = 12.sp)
+                }
+            }
+            if (last != null) item {
+                Featured(last.first, last.first.tracks[last.second]) {
+                    // A song already loaded keeps playing from where it is.
+                    if (playingId != lastId) onPlay(last.first.tracks, last.second, false)
+                    else openAlbum(last.first)
+                }
+            }
+            item {
+                SectionTitle(skin.recentLabel)
+                Row(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    for (i in 0 until 3) {
+                        val album = recent.getOrNull(i)
+                        if (album == null) Spacer(Modifier.weight(1f))
+                        else Column(Modifier.weight(1f).clickable { openAlbum(album) }) {
+                            Cover(album.id, Modifier.fillMaxWidth())
+                            Text(album.title, Modifier.padding(top = 6.dp), style = serif(16), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(album.band, color = Mist, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+            item { SectionTitle(skin.forgottenLabel) }
+            items(forgotten) { (album, at) ->
+                val day = DateTimeFormatter.ofPattern("d MMM")
+                val heard = if (at == 0L) "not played in Bastet yet"
+                else "last played " + Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).format(day)
+                ResultRow(album.title, "${album.band} · $heard") { openAlbum(album) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResultRow(title: String, detail: String, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 10.dp)) {
+        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(detail, color = Mist, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}

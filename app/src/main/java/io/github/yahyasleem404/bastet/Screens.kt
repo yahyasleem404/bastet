@@ -13,25 +13,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun ArtistsScreen(library: List<Band>, state: LazyListState, chooseFolders: () -> Unit, open: (String) -> Unit) {
+fun ArtistsScreen(library: List<Band>, state: LazyListState, open: (String) -> Unit) {
     val albums = library.sumOf { it.albums.size }
     LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PaddingValues(horizontal = 24.dp)) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    Header("Your library", "${count(library.size, "artist")} · ${count(albums, "album")}", "Bastet")
-                }
-                IconButton(onClick = chooseFolders) {
-                    Icon(painterResource(R.drawable.ic_folder), "Music folders", tint = MaterialTheme.colorScheme.primary)
-                }
-            }
-        }
+        item { Header("Artists", "${count(library.size, "artist")} · ${count(albums, "album")}") }
         items(library, key = { it.name }) { band ->
             Row(
                 Modifier.fillMaxWidth().clickable { open(band.name) }.padding(vertical = 12.dp),

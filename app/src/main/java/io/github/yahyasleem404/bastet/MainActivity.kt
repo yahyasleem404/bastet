@@ -57,6 +57,14 @@ class MainActivity : ComponentActivity() {
             }
             var tracks by remember { mutableStateOf<List<Track>?>(null) }
             val prefs = remember { getSharedPreferences("bastet", MODE_PRIVATE) }
+            var name by remember { mutableStateOf(prefs.getString("name", "Yahya")!!) }
+            remember {
+                Look.skin = Skins.find { it.id == prefs.getString("skin", null) } ?: WinterSkin
+                Look.coverColors = prefs.getBoolean("coverColors", true)
+            }
+            LaunchedEffect(Look.skin, Look.coverColors) {
+                prefs.edit().putString("skin", Look.skin.id).putBoolean("coverColors", Look.coverColors).apply()
+            }
             var folders by remember { mutableStateOf(prefs.getStringSet("folders", emptySet())!!.toSet()) }
             val library = remember(tracks, folders) { tracks?.let { buildLibrary(it, folders) } }
             LaunchedEffect(Unit) { if (!allowed) ask.launch(wanted) }
@@ -65,6 +73,11 @@ class MainActivity : ComponentActivity() {
             }
             BastetApp(
                 library, tracks.orEmpty(), folders, allowed, player,
+                name = name,
+                onName = {
+                    name = it
+                    prefs.edit().putString("name", it).apply()
+                },
                 onFolders = {
                     folders = it
                     prefs.edit().putStringSet("folders", it).apply()

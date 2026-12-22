@@ -6,6 +6,7 @@ import android.media.audiofx.AudioEffect
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -43,6 +44,14 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
+        // Remember what was played, for "continue" and the forgotten albums.
+        val prefs = getSharedPreferences("bastet", MODE_PRIVATE)
+        player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                val id = mediaItem?.mediaId?.toLongOrNull() ?: return
+                prefs.edit().putLong("lastTrack", id).putLong("at_$id", System.currentTimeMillis()).apply()
+            }
+        })
         audioSession = Util.generateAudioSessionIdV21(this)
         player.audioSessionId = audioSession
         announce(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)

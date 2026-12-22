@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.util.Size
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -16,21 +17,20 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-val Night = Color(0xFF0D1217)
-val Slate = Color(0xFF161E26)
-val Line = Color(0xFF222D37)
-val Snow = Color(0xFFDCE4EA)
-val Mist = Color(0xFF8D9DAC)
-val Ice = Color(0xFFA9CBE0)
+val Night: Color get() = Look.skin.night
+val Slate: Color get() = Look.skin.slate
+val Line: Color get() = Look.skin.line
+val Snow: Color get() = Look.skin.snow
+val Mist: Color get() = Look.skin.mist
+val Ice: Color get() = Look.skin.accent
 
-fun serif(size: Int) = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.SemiBold, fontSize = size.sp)
+fun serif(size: Int) =
+    TextStyle(fontFamily = Look.skin.heading, fontWeight = Look.skin.headingWeight, fontSize = size.sp)
 
 fun count(n: Int, word: String) = "$n $word" + if (n == 1) "" else "s"
 
@@ -59,8 +59,11 @@ fun Cover(albumId: Long, modifier: Modifier) {
             }.getOrNull()
         }
     }
-    val shape = modifier.aspectRatio(1f).clip(RoundedCornerShape(6.dp))
+    val corner = RoundedCornerShape(Look.skin.corner.coerceAtMost(6.dp))
+    val border = Look.skin.coverBorder
+    val framed = modifier.aspectRatio(1f).clip(corner)
+    val shape = if (border != null) framed.border(2.dp, border, corner) else framed
     val bitmap = art
     if (bitmap != null) Image(bitmap.asImageBitmap(), null, shape, contentScale = ContentScale.Crop)
-    else Box(shape.background(Color(0xFF2B3A48)))
+    else Box(shape.background(Line))
 }

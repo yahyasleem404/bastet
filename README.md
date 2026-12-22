@@ -10,3 +10,6 @@ Artists, all albums, discography pages, now-playing screen, music folder selecti
 
 ## Next
 Liner notes, ratings and collector stats.
+
+## Credits
+Developed by Yahya and Claude. Fonts: Cormorant Garamond, IM Fell English and Fraunces, under the SIL Open Font License (see `licenses/`).
