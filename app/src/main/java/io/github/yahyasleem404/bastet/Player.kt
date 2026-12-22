@@ -164,18 +164,18 @@ fun NowPlaying(
                     )
                 }
             } else {
-                now.albumId?.let { Cover(it, Modifier.padding(vertical = 20.dp).fillMaxWidth(), requestedSize = 1600) }
+                now.albumId?.let { Cover(it, Modifier.padding(vertical = 24.dp).fillMaxWidth(.88f), requestedSize = 1600) }
             }
             if (words != null) {
                 TextButton(onClick = { showLyrics = !showLyrics }) { Text(if (showLyrics) "Show cover" else "Lyrics") }
             }
-            Text(now.title, style = serif(30), textAlign = TextAlign.Center, lineHeight = 36.sp)
+            Text(now.title, style = serif(34), textAlign = TextAlign.Center, lineHeight = 39.sp, color = Snow)
             Text(
                 now.artist,
                 Modifier.padding(top = 6.dp).clickable { openArtist(now.artist) },
                 color = tint.accent,
             )
-            Text(now.album, color = Mist, fontSize = 13.sp)
+            Text(now.album.uppercase(), color = Mist, fontSize = 10.sp, letterSpacing = 1.4.sp)
             now.trackId?.let { id ->
                 NoteButton(collection.data.notes["song:$id"].orEmpty()) {
                     collection.setNote("song:$id", it)
