@@ -18,7 +18,7 @@ private data class Chime(val first: Double, val second: Double, val overtone: Do
 
 private object UiSounds {
     private const val SAMPLE_RATE = 22_050
-    private const val DURATION_MS = 120
+    private const val DURATION_MS = 155
     private val worker = Executors.newSingleThreadExecutor()
     private val tracks = mutableMapOf<String, AudioTrack>()
 
@@ -38,19 +38,25 @@ private object UiSounds {
     }
 
     private fun createTrack(skinId: String): AudioTrack {
+        // Distinct musical colours for each skin.
         val chime = when (skinId) {
-            "grimoire" -> Chime(392.0, 587.33, 1.5)
-            "vinyl" -> Chime(329.63, 440.0, 2.0)
+            "winter" -> Chime(880.0, 1318.51, 2.0)
+            "grimoire" -> Chime(349.23, 523.25, 1.5)
+            "vinyl" -> Chime(392.0, 493.88, 2.0)
+            "golden" -> Chime(783.99, 1046.5, 2.5)
             else -> Chime(783.99, 1046.5, 2.5)
         }
         val samples = ShortArray(SAMPLE_RATE * DURATION_MS / 1000) { index ->
             val time = index.toDouble() / SAMPLE_RATE
-            val fade = (1.0 - index.toDouble() / (SAMPLE_RATE * DURATION_MS / 1000)).coerceAtLeast(0.0)
-            val secondNote = if (time < 0.025) 0.0 else 0.55
+            val total = SAMPLE_RATE * DURATION_MS / 1000.0
+            val fadeOut = (1.0 - index / total).coerceAtLeast(0.0)
+            val fadeIn = (index / (SAMPLE_RATE * 0.008)).coerceIn(0.0, 1.0)
+            val envelope = fadeIn * fadeOut * fadeOut
+            val secondNote = if (time < 0.028) 0.0 else 0.48
             val wave = sin(2 * PI * chime.first * time) +
                 secondNote * sin(2 * PI * chime.second * time) +
-                0.16 * sin(2 * PI * chime.first * chime.overtone * time)
-            (wave * fade * fade * 7000).toInt().toShort()
+                0.13 * sin(2 * PI * chime.first * chime.overtone * time)
+            (wave * envelope * 6500).toInt().toShort()
         }
         val audioFormat = AudioFormat.Builder()
             .setEncoding(AudioFormat.ENCODING_PCM_16BIT)

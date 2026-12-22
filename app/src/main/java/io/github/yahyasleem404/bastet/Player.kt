@@ -10,6 +10,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -18,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -81,20 +83,29 @@ fun MiniPlayer(player: Player, expand: () -> Unit) {
     val now = rememberNow(player)
     if (now.title.isEmpty()) return
     val tint = rememberTint(now.albumId)
-    Row(
-        Modifier.fillMaxWidth().background(tint.wash).clickable(onClickLabel = "Open now playing", onClick = expand)
-            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp)
+            .clickable(onClickLabel = "Open now playing", onClick = expand),
+        shape = RoundedCornerShape(18.dp),
+        color = Color(0xFF211B12),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Ice.copy(alpha = .28f)),
+        shadowElevation = 8.dp,
     ) {
-        now.albumId?.let { Cover(it, Modifier.width(44.dp)) }
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(now.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
-            Text(now.artist, maxLines = 1, color = Mist, fontSize = 12.sp)
+        Row(
+            Modifier.background(Brush.horizontalGradient(listOf(tint.wash.copy(alpha = .72f), Color(0xFF211B12))))
+                .padding(start = 10.dp, end = 5.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            now.albumId?.let { Cover(it, Modifier.width(48.dp)) }
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(now.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp, color = Snow)
+                Text(now.artist, maxLines = 1, color = Mist, fontSize = 11.sp)
+            }
+            Control(if (now.playing) R.drawable.ic_pause else R.drawable.ic_play, if (now.playing) "Pause" else "Play") {
+                toggle(player, now.playing)
+            }
+            Control(R.drawable.ic_next, "Next") { player.seekToNext() }
         }
-        Control(if (now.playing) R.drawable.ic_pause else R.drawable.ic_play, if (now.playing) "Pause" else "Play") {
-            toggle(player, now.playing)
-        }
-        Control(R.drawable.ic_next, "Next") { player.seekToNext() }
     }
 }
 
@@ -153,18 +164,18 @@ fun NowPlaying(
                     )
                 }
             } else {
-                now.albumId?.let { Cover(it, Modifier.padding(vertical = 20.dp).fillMaxWidth(), requestedSize = 1600) }
+                now.albumId?.let { Cover(it, Modifier.padding(vertical = 24.dp).fillMaxWidth(.88f), requestedSize = 1600) }
             }
             if (words != null) {
                 TextButton(onClick = { showLyrics = !showLyrics }) { Text(if (showLyrics) "Show cover" else "Lyrics") }
             }
-            Text(now.title, style = serif(30), textAlign = TextAlign.Center, lineHeight = 36.sp)
+            Text(now.title, style = serif(34), textAlign = TextAlign.Center, lineHeight = 39.sp, color = Snow)
             Text(
                 now.artist,
                 Modifier.padding(top = 6.dp).clickable { openArtist(now.artist) },
                 color = tint.accent,
             )
-            Text(now.album, color = Mist, fontSize = 13.sp)
+            Text(now.album.uppercase(), color = Mist, fontSize = 10.sp, letterSpacing = 1.4.sp)
             now.trackId?.let { id ->
                 NoteButton(collection.data.notes["song:$id"].orEmpty()) {
                     collection.setNote("song:$id", it)

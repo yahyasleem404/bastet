@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
             val prefs = remember { getSharedPreferences("bastet", MODE_PRIVATE) }
             var name by remember { mutableStateOf(prefs.getString("name", "Yahya")!!) }
             remember {
-                Look.skin = Skins.find { it.id == prefs.getString("skin", null) } ?: WinterSkin
+                Look.skin = Skins.find { it.id == prefs.getString("skin", null) } ?: GoldenSkin
                 Look.coverColors = prefs.getBoolean("coverColors", true)
                 Look.uiSounds = prefs.getBoolean("uiSounds", true)
             }

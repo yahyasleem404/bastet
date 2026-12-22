@@ -8,6 +8,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -32,15 +33,23 @@ fun MissingAlbums(band: Band) {
     // An entry disappears from view once an album of that name is on the shelf.
     val wanted = missing.filter { name -> band.albums.none { it.title.equals(name, ignoreCase = true) } }
 
-    Column(Modifier.padding(top = 8.dp)) {
-        Text("Missing from your shelf", style = serif(22))
-        wanted.forEach { name ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(name, Modifier.weight(1f), color = Mist)
-                TextButton(onClick = { save(missing - name) }) { Text("Remove") }
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 20.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+        color = Slate.copy(alpha = .58f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Line),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text("COLLECTION TRACKER", color = Ice, fontSize = 10.sp, letterSpacing = 1.8.sp)
+            Text("Missing from your shelf", Modifier.padding(top = 5.dp), style = serif(22))
+            wanted.forEach { name ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(name, Modifier.weight(1f), color = Mist)
+                    TextButton(onClick = { save(missing - name) }) { Text("Remove") }
+                }
             }
+            TextButton(onClick = { adding = true }) { Text("+ Add an album") }
         }
-        TextButton(onClick = { adding = true }) { Text("+ Add an album") }
     }
     if (adding) AlertDialog(
         onDismissRequest = { adding = false },

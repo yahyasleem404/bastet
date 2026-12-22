@@ -156,7 +156,7 @@ fun BandScreen(
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 Cover(band.albums.last().id, Modifier.padding(top = 16.dp).fillMaxWidth(0.7f).align(Alignment.CenterHorizontally))
-                Header(band.name, "${count(band.albums.size, "album")} · ${count(tracks.size, "track")} · $minutes min$span")
+                Header(band.name, "${count(band.albums.size, "album")} · ${count(tracks.size, "track")} · $minutes min$span", "ARTIST");
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
                         NoteButton(collection.data.notes["artist:${band.name}"].orEmpty()) {
@@ -191,8 +191,8 @@ fun AlbumScreen(album: Album, onPlay: (List<Track>, Int, Boolean) -> Unit, colle
             contentPadding = PaddingValues(horizontal = 24.dp),
         ) {
             item {
-                Header(album.title, album.band + if (album.year > 0) " · ${album.year}" else "")
-                Cover(album.id, Modifier.width(220.dp))
+                Header(album.title, album.band + if (album.year > 0) " · ${album.year}" else "", "ALBUM DETAILS")
+                Cover(album.id, Modifier.width(236.dp))
                 NoteButton(collection.data.notes["album:${album.key}"].orEmpty()) {
                     collection.setNote("album:${album.key}", it)
                 }

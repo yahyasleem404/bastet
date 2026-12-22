@@ -132,7 +132,22 @@ fun NoteButton(note: String, onSave: (String) -> Unit) {
     var editing by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         if (note.isNotBlank()) {
-            Text(note, Modifier.fillMaxWidth(), color = Mist, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                color = Slate.copy(alpha = .58f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Line.copy(alpha = .65f)),
+            ) {
+                Text(
+                    note,
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                    color = Look.skin.cardMuted,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         IconButton(
             onClick = { editing = true },

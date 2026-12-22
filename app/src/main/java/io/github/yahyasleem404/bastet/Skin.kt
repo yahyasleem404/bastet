@@ -50,10 +50,18 @@ val VinylSkin = Skin(
     "On the turntable", "New in the crate", "Gathering dust",
 )
 
-val Skins = listOf(WinterSkin, GrimoireSkin, VinylSkin)
+val GoldenSkin = Skin(
+    "golden", "The Golden Edition", "Charcoal, warm ivory and antique gold",
+    Color(0xFF100E0B), Color(0xFF211B12), Color(0xFF3A2D1C), Color(0xFFF2E6CF), Color(0xFFB7A789), Color(0xFFD5AA55),
+    Color(0xFF2B2114), Color(0xFFF2E6CF), Color(0xFFC5B28F), Color(0xFFD5AA55),
+    18.dp, Color(0xFF9C783D), variable(R.font.cormorant), FontWeight.SemiBold,
+    "Continue the listening", "Recently collected", "Out of rotation",
+)
+
+val Skins = listOf(GoldenSkin, WinterSkin, GrimoireSkin, VinylSkin)
 
 object Look {
-    var skin by mutableStateOf(WinterSkin)
+    var skin by mutableStateOf(GoldenSkin)
     var coverColors by mutableStateOf(true)
     var uiSounds by mutableStateOf(true)
 }

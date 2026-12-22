@@ -43,10 +43,24 @@ fun clock(ms: Long): String {
 
 @Composable
 fun Header(title: String, detail: String, kicker: String? = null) {
-    Column(Modifier.padding(top = 28.dp, bottom = 16.dp)) {
-        if (kicker != null) Text(kicker, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
-        Text(title, style = serif(38), lineHeight = 44.sp)
-        Text(detail, color = Mist, fontSize = 13.sp)
+    Column(Modifier.fillMaxWidth().padding(top = 30.dp, bottom = 18.dp)) {
+        if (kicker != null) {
+            Text(
+                kicker.uppercase(),
+                color = Ice,
+                fontSize = 10.sp,
+                letterSpacing = 2.2.sp,
+            )
+            Spacer(Modifier.height(7.dp))
+        }
+        Text(title, style = serif(36), lineHeight = 40.sp, color = Snow)
+        Text(detail, Modifier.padding(top = 5.dp), color = Mist, fontSize = 12.sp, letterSpacing = .25.sp)
+        Spacer(Modifier.height(15.dp))
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Box(Modifier.width(34.dp).height(1.dp).background(Ice.copy(alpha = .9f)))
+            Box(Modifier.padding(start = 5.dp).width(5.dp).height(5.dp).background(Ice, RoundedCornerShape(50)))
+            Box(Modifier.padding(start = 5.dp).weight(1f).height(1.dp).background(Line))
+        }
     }
 }
 
@@ -61,7 +75,7 @@ fun Cover(albumId: Long, modifier: Modifier, requestedSize: Int = 720) {
             }.getOrNull()
         }
     }
-    val corner = RoundedCornerShape(Look.skin.corner.coerceAtMost(6.dp))
+    val corner = RoundedCornerShape(Look.skin.corner.coerceAtMost(14.dp))
     val border = Look.skin.coverBorder
     val framed = modifier.aspectRatio(1f).shadow(8.dp, corner).clip(corner)
     val shape = if (border != null) framed.border(2.dp, border, corner) else framed

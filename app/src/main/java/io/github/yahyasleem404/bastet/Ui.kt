@@ -1,6 +1,12 @@
 package io.github.yahyasleem404.bastet
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -19,6 +25,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 
 private data class TabItem(val label: String, val icon: Int)
@@ -85,7 +92,7 @@ fun BastetApp(
         val tint = rememberTint(player?.let { rememberNow(it).albumId })
         Tinted(tint) {
             Surface(Modifier.fillMaxSize().uiSoundEffects(), color = Night, contentColor = Snow) {
-                Column(Modifier.background(Brush.verticalGradient(listOf(tint.wash, Night))).safeDrawingPadding()) {
+                Column(Modifier.background(Brush.verticalGradient(listOf(tint.wash, Night))).safeDrawingPadding().animateContentSize()) {
                     if (playingOpen && player != null) {
                         NowPlaying(
                             player, collection,
@@ -102,7 +109,7 @@ fun BastetApp(
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when {
                             !allowed -> Message("Bastet needs access to your music files.", "Allow access", onAllow)
-                            library == null -> Message("Reading your shelf…")
+                            library == null -> LoadingShelf()
                             choosing -> FoldersScreen(tracks, folders, onFolders) { choosing = false }
                             recap -> RecapScreen { recap = false }
                             tab == 5 -> SettingsScreen(name, onName, folders.size, tracks, { choosing = true }) { recap = true }
@@ -123,20 +130,27 @@ fun BastetApp(
                             else -> ArtistsScreen(library, artistsState, collection) { bandName = it }
                         }
                     }
-                    if (player != null) MiniPlayer(player) { playingOpen = true }
-                    Surface(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                        shape = RoundedCornerShape(50),
-                        color = Slate.copy(alpha = 0.96f),
-                        tonalElevation = 6.dp,
-                        shadowElevation = 10.dp,
+                    AnimatedVisibility(
+                        visible = player != null,
+                        enter = fadeIn() + slideInVertically { it / 3 },
+                        exit = fadeOut() + slideOutVertically { it / 3 },
                     ) {
-                        Row(Modifier.padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        player?.let { activePlayer -> MiniPlayer(activePlayer) { playingOpen = true } }
+                    }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                        shape = RoundedCornerShape(22.dp),
+                        color = Color(0xFF1B1711),
+                        tonalElevation = 0.dp,
+                        shadowElevation = 14.dp,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Ice.copy(alpha = .22f)),
+                    ) {
+                        Row(Modifier.padding(horizontal = 4.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                             tabs.forEachIndexed { index, item ->
                                 val selected = tab == index
-                                Box(
-                                    Modifier.weight(1f).clip(RoundedCornerShape(50))
-                                        .background(if (selected) Ice.copy(alpha = 0.22f) else Color.Transparent)
+                                Column(
+                                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                                        .background(if (selected) Ice.copy(alpha = .13f) else Color.Transparent)
                                         .clickable {
                                             tab = index
                                             bandName = null
@@ -145,14 +159,22 @@ fun BastetApp(
                                             recap = false
                                         }
                                         .semantics { contentDescription = item.label }
-                                        .padding(vertical = 11.dp),
-                                    contentAlignment = Alignment.Center,
+                                        .padding(vertical = 7.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
                                 ) {
                                     Icon(
                                         painter = painterResource(item.icon),
-                                        contentDescription = item.label,
-                                        tint = if (selected) Ice else Mist,
-                                        modifier = Modifier.size(22.dp),
+                                        contentDescription = null,
+                                        tint = if (selected) Ice else Mist.copy(alpha = .82f),
+                                        modifier = Modifier.size(19.dp),
+                                    )
+                                    Text(
+                                        item.label,
+                                        color = if (selected) Ice else Mist.copy(alpha = .82f),
+                                        fontSize = 9.sp,
+                                        letterSpacing = .2.sp,
+                                        maxLines = 1,
                                     )
                                 }
                             }
@@ -161,6 +183,34 @@ fun BastetApp(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LoadingShelf() {
+    Column(
+        Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CircularProgressIndicator(
+            color = Ice,
+            trackColor = Line,
+            strokeWidth = 2.dp,
+            modifier = Modifier.size(34.dp),
+        )
+        Text("Preparing your shelf", Modifier.padding(top = 22.dp), style = serif(23), color = Snow)
+        Text(
+            "Finding albums and arranging your music",
+            Modifier.padding(top = 6.dp),
+            color = Mist,
+            fontSize = 12.sp,
+        )
+        LinearProgressIndicator(
+            Modifier.fillMaxWidth(.56f).padding(top = 24.dp),
+            color = Ice,
+            trackColor = Line,
+        )
     }
 }
 
