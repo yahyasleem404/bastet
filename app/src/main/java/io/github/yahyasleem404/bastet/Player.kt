@@ -99,7 +99,7 @@ fun MiniPlayer(player: Player, expand: () -> Unit) {
 }
 
 @Composable
-fun NowPlaying(player: Player, close: () -> Unit) {
+fun NowPlaying(player: Player, collection: CollectionStore, close: () -> Unit) {
     val now = rememberNow(player)
     var position by remember { mutableLongStateOf(player.currentPosition) }
     var duration by remember { mutableLongStateOf(0L) }
@@ -115,93 +115,107 @@ fun NowPlaying(player: Player, close: () -> Unit) {
     val tint = rememberTint(now.albumId)
 
     Tinted(tint) {
-    Column(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(tint.wash, Night))).verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        val context = LocalContext.current
-        val equalizer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = close) { Text("Close") }
-            TextButton(onClick = {
-                val panel = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
-                    .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, PlaybackService.audioSession)
-                    .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
-                try {
-                    equalizer.launch(panel)
-                } catch (e: ActivityNotFoundException) {
-                    Toast.makeText(context, "This phone has no system equalizer", Toast.LENGTH_SHORT).show()
-                }
-            }) { Text("Equalizer") }
-        }
-        val lyrics by produceState<String?>(null, now.trackId) {
-            value = null
-            value = now.trackId?.let { id -> withContext(Dispatchers.IO) { readLyrics(context, id) } }
-        }
-        var showLyrics by rememberSaveable { mutableStateOf(false) }
-        val words = lyrics
-        if (showLyrics && words != null) {
-            // Scrolls on its own so the controls below stay in reach.
-            key(now.trackId) {
-                Text(
-                    words,
-                    Modifier.padding(vertical = 20.dp).fillMaxWidth().height(340.dp).verticalScroll(rememberScrollState()),
-                    textAlign = TextAlign.Center, fontSize = 17.sp, lineHeight = 28.sp,
-                )
-            }
-        } else {
-            now.albumId?.let { Cover(it, Modifier.padding(vertical = 20.dp).fillMaxWidth()) }
-        }
-        if (words != null) {
-            TextButton(onClick = { showLyrics = !showLyrics }) { Text(if (showLyrics) "Show cover" else "Lyrics") }
-        }
-        Text(now.title, style = serif(30), textAlign = TextAlign.Center, lineHeight = 36.sp)
-        Text(now.artist, Modifier.padding(top = 6.dp), color = tint.accent)
-        Text(now.album, color = Mist, fontSize = 13.sp)
-
-        val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
-        Slider(
-            value = dragging ?: fraction,
-            onValueChange = { dragging = it },
-            onValueChangeFinished = {
-                dragging?.let {
-                    position = (it * duration).toLong()
-                    player.seekTo(position)
-                }
-                dragging = null
-            },
-            modifier = Modifier.padding(top = 20.dp),
-        )
-        Row(Modifier.fillMaxWidth()) {
-            Text(clock(dragging?.let { (it * duration).toLong() } ?: position), Modifier.weight(1f), color = Mist, fontSize = 12.sp)
-            Text(clock(duration), color = Mist, fontSize = 12.sp)
-        }
-
-        Row(
-            Modifier.fillMaxWidth().padding(top = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+        Column(
+            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(tint.wash, Night)))
+                .verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Control(R.drawable.ic_shuffle, if (now.shuffle) "Shuffle on" else "Shuffle off", now.shuffle) {
-                player.shuffleModeEnabled = !now.shuffle
+            val context = LocalContext.current
+            val equalizer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = close) { Text("Close") }
+                TextButton(onClick = {
+                    val panel = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
+                        .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, PlaybackService.audioSession)
+                        .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
+                    try {
+                        equalizer.launch(panel)
+                    } catch (e: ActivityNotFoundException) {
+                        Toast.makeText(context, "This phone has no system equalizer", Toast.LENGTH_SHORT).show()
+                    }
+                }) { Text("Equalizer") }
             }
-            Control(R.drawable.ic_prev, "Previous") { player.seekToPrevious() }
-            FilledIconButton(onClick = { toggle(player, now.playing) }, Modifier.size(72.dp)) {
-                Icon(
-                    painterResource(if (now.playing) R.drawable.ic_pause else R.drawable.ic_play),
-                    if (now.playing) "Pause" else "Play", Modifier.size(34.dp),
-                )
+            val lyrics by produceState<String?>(null, now.trackId) {
+                value = null
+                value = now.trackId?.let { id -> withContext(Dispatchers.IO) { readLyrics(context, id) } }
             }
-            Control(R.drawable.ic_next, "Next") { player.seekToNext() }
-            val repeatLabel = when (now.repeat) {
-                Player.REPEAT_MODE_ONE -> "Repeating one"
-                Player.REPEAT_MODE_ALL -> "Repeating all"
-                else -> "Repeat off"
+            var showLyrics by rememberSaveable { mutableStateOf(false) }
+            val words = lyrics
+            if (showLyrics && words != null) {
+                key(now.trackId) {
+                    Text(
+                        words,
+                        Modifier.padding(vertical = 20.dp).fillMaxWidth().height(340.dp).verticalScroll(rememberScrollState()),
+                        textAlign = TextAlign.Center, fontSize = 17.sp, lineHeight = 28.sp,
+                    )
+                }
+            } else {
+                now.albumId?.let { Cover(it, Modifier.padding(vertical = 20.dp).fillMaxWidth(), requestedSize = 1600) }
             }
-            Control(R.drawable.ic_repeat, repeatLabel, now.repeat != Player.REPEAT_MODE_OFF) {
-                player.repeatMode = (now.repeat + 2) % 3
+            if (words != null) {
+                TextButton(onClick = { showLyrics = !showLyrics }) { Text(if (showLyrics) "Show cover" else "Lyrics") }
             }
+            Text(now.title, style = serif(30), textAlign = TextAlign.Center, lineHeight = 36.sp)
+            Text(now.artist, Modifier.padding(top = 6.dp), color = tint.accent)
+            Text(now.album, color = Mist, fontSize = 13.sp)
+            now.trackId?.let { id ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    NoteButton(collection.data.notes["song:$id"].orEmpty()) {
+                        collection.setNote("song:$id", it)
+                    }
+                    TextButton(onClick = { collection.toggleSong(id) }) {
+                        Text(if (id in collection.data.favoriteSongs) "♥ Favorite" else "♡ Favorite")
+                    }
+                    PlaylistButton(id, collection)
+                }
+                collection.data.notes["song:$id"]?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, Modifier.fillMaxWidth(), color = Mist, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+
+            val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+            Slider(
+                value = dragging ?: fraction,
+                onValueChange = { dragging = it },
+                onValueChangeFinished = {
+                    dragging?.let {
+                        position = (it * duration).toLong()
+                        player.seekTo(position)
+                    }
+                    dragging = null
+                },
+                modifier = Modifier.padding(top = 20.dp),
+            )
+            Row(Modifier.fillMaxWidth()) {
+                Text(clock(dragging?.let { (it * duration).toLong() } ?: position), Modifier.weight(1f), color = Mist, fontSize = 12.sp)
+                Text(clock(duration), color = Mist, fontSize = 12.sp)
+            }
+
+            Row(
+                Modifier.fillMaxWidth().padding(top = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Control(R.drawable.ic_shuffle, if (now.shuffle) "Shuffle on" else "Shuffle off", now.shuffle) {
+                    player.shuffleModeEnabled = !now.shuffle
+                }
+                Control(R.drawable.ic_prev, "Previous") { player.seekToPrevious() }
+                FilledIconButton(onClick = { toggle(player, now.playing) }, Modifier.size(72.dp)) {
+                    Icon(
+                        painterResource(if (now.playing) R.drawable.ic_pause else R.drawable.ic_play),
+                        if (now.playing) "Pause" else "Play", Modifier.size(34.dp),
+                    )
+                }
+                Control(R.drawable.ic_next, "Next") { player.seekToNext() }
+                val repeatLabel = when (now.repeat) {
+                    Player.REPEAT_MODE_ONE -> "Repeating one"
+                    Player.REPEAT_MODE_ALL -> "Repeating all"
+                    else -> "Repeat off"
+                }
+                Control(R.drawable.ic_repeat, repeatLabel, now.repeat != Player.REPEAT_MODE_OFF) {
+                    player.repeatMode = (now.repeat + 2) % 3
+                }
+            }
+            if (now.repeat == Player.REPEAT_MODE_ONE) Text("Repeating this song", color = tint.accent, fontSize = 12.sp)
         }
-        if (now.repeat == Player.REPEAT_MODE_ONE) Text("Repeating this song", color = tint.accent, fontSize = 12.sp)
-    }
     }
 }

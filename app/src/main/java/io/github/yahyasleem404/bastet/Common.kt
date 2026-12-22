@@ -52,12 +52,12 @@ fun Header(title: String, detail: String, kicker: String? = null) {
 
 /** A square cover. The caller's modifier sets its width. */
 @Composable
-fun Cover(albumId: Long, modifier: Modifier) {
+fun Cover(albumId: Long, modifier: Modifier, requestedSize: Int = 720) {
     val context = LocalContext.current
-    val art by produceState<Bitmap?>(null, albumId) {
+    val art by produceState<Bitmap?>(null, albumId, requestedSize) {
         value = withContext(Dispatchers.IO) {
             runCatching {
-                context.contentResolver.loadThumbnail(albumArt(albumId), Size(720, 720), null)
+                context.contentResolver.loadThumbnail(albumArt(albumId), Size(requestedSize, requestedSize), null)
             }.getOrNull()
         }
     }
