@@ -103,7 +103,7 @@ fun BastetApp(
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when {
                             !allowed -> Message("Bastet needs access to your music files.", "Allow access", onAllow)
-                            library == null -> Message("Reading your shelf…")
+                            library == null -> LoadingShelf()
                             choosing -> FoldersScreen(tracks, folders, onFolders) { choosing = false }
                             recap -> RecapScreen { recap = false }
                             tab == 5 -> SettingsScreen(name, onName, folders.size, tracks, { choosing = true }) { recap = true }
@@ -175,7 +175,35 @@ fun BastetApp(
 }
 
 @Composable
-private fun Message(text: String, action: String? = null, onAction: () -> Unit = {}) {
+private fun LoadingShelf() {
+    Column(
+        Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CircularProgressIndicator(
+            color = Ice,
+            trackColor = Line,
+            strokeWidth = 2.dp,
+            modifier = Modifier.size(34.dp),
+        )
+        Text("Preparing your shelf", Modifier.padding(top = 22.dp), style = serif(23), color = Snow)
+        Text(
+            "Finding albums and arranging your music",
+            Modifier.padding(top = 6.dp),
+            color = Mist,
+            fontSize = 12.sp,
+        )
+        LinearProgressIndicator(
+            Modifier.fillMaxWidth(.56f).padding(top = 24.dp),
+            color = Ice,
+            trackColor = Line,
+        )
+    }
+}
+
+@Composable
+private fun Message(text: String, action: String? = null, onAction: () -> Unit = {})
     Column(
         Modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
