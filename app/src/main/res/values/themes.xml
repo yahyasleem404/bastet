@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.Bastet" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0D1217</item>
+    </style>
+</resources>
