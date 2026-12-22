@@ -16,11 +16,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -73,8 +75,15 @@ fun SettingsScreen(
         Skins.forEach { skin ->
             Row(
                 Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (Look.skin == skin) skin.accent.copy(alpha = .09f) else Color.Transparent)
+                    .border(
+                        1.dp,
+                        if (Look.skin == skin) skin.accent.copy(alpha = .42f) else Color.Transparent,
+                        RoundedCornerShape(14.dp),
+                    )
                     .selectable(selected = Look.skin == skin, role = Role.RadioButton) { Look.skin = skin }
-                    .padding(vertical = 8.dp),
+                    .padding(horizontal = 12.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(36.dp).background(skin.night, CircleShape).border(6.dp, skin.accent, CircleShape))
