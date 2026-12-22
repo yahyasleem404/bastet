@@ -29,7 +29,7 @@ fun ArtistsScreen(
     library: List<Band>, state: LazyListState, collection: CollectionStore, open: (String) -> Unit,
 ) {
     val albums = library.sumOf { it.albums.size }
-    val letters = library.map { artistLetter(it.name) }.distinct().sorted()
+    val letters = library.map { artistLetter(it.name) }.distinct().sortedBy { if (it == "#") "ZZ" else it }
     val artistIndexes = library.mapIndexed { index, band -> artistLetter(band.name) to index }
         .distinctBy { it.first }.toMap()
     val scope = rememberCoroutineScope()
@@ -199,10 +199,10 @@ fun AlbumScreen(album: Album, onPlay: (List<Track>, Int, Boolean) -> Unit, colle
                         Text("${index + 1}. ${track.title}", Modifier.weight(1f).padding(end = 12.dp))
                         Text(clock(track.durationMs), color = Mist)
                     }
+                    NoteButton(collection.data.notes["song:${track.id}"].orEmpty()) {
+                        collection.setNote("song:${track.id}", it)
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        NoteButton(collection.data.notes["song:${track.id}"].orEmpty()) {
-                            collection.setNote("song:${track.id}", it)
-                        }
                         FavoriteButton(track.id in collection.data.favoriteSongs, track.title) {
                             collection.toggleSong(track.id)
                         }

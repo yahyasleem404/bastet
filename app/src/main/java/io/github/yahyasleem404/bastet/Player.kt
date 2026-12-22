@@ -159,17 +159,12 @@ fun NowPlaying(player: Player, collection: CollectionStore, close: () -> Unit) {
             Text(now.artist, Modifier.padding(top = 6.dp), color = tint.accent)
             Text(now.album, color = Mist, fontSize = 13.sp)
             now.trackId?.let { id ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    NoteButton(collection.data.notes["song:$id"].orEmpty()) {
-                        collection.setNote("song:$id", it)
-                    }
-                    TextButton(onClick = { collection.toggleSong(id) }) {
-                        Text(if (id in collection.data.favoriteSongs) "♥ Favorite" else "♡ Favorite")
-                    }
-                    PlaylistButton(id, collection)
+                NoteButton(collection.data.notes["song:$id"].orEmpty()) {
+                    collection.setNote("song:$id", it)
                 }
-                collection.data.notes["song:$id"]?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, Modifier.fillMaxWidth(), color = Mist, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FavoriteButton(id in collection.data.favoriteSongs, now.title) { collection.toggleSong(id) }
+                    PlaylistButton(id, collection)
                 }
             }
 
