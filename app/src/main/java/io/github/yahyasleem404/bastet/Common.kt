@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -41,7 +42,7 @@ fun clock(ms: Long): String {
 @Composable
 fun Header(title: String, detail: String, kicker: String? = null) {
     Column(Modifier.padding(top = 28.dp, bottom = 16.dp)) {
-        if (kicker != null) Text(kicker, color = Ice, fontSize = 13.sp)
+        if (kicker != null) Text(kicker, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
         Text(title, style = serif(38), lineHeight = 44.sp)
         Text(detail, color = Mist, fontSize = 13.sp)
     }

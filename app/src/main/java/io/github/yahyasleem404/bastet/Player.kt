@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import kotlinx.coroutines.delay
 
-private data class Now(
+data class Now(
     val title: String, val artist: String, val album: String, val albumId: Long?,
     val playing: Boolean, val shuffle: Boolean, val repeat: Int,
 )
@@ -42,7 +42,7 @@ private fun read(p: Player) = Now(
 )
 
 @Composable
-private fun rememberNow(player: Player): Now {
+fun rememberNow(player: Player): Now {
     var now by remember(player) { mutableStateOf(read(player)) }
     DisposableEffect(player) {
         val listener = object : Player.Listener {

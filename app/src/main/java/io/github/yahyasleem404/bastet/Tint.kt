@@ -48,5 +48,10 @@ fun rememberTint(albumId: Long?): Tint {
 
 @Composable
 fun Tinted(tint: Tint, content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(primary = tint.accent), content = content)
+    val scheme = MaterialTheme.colorScheme.copy(
+        primary = tint.accent,
+        secondaryContainer = tint.accent.copy(alpha = 0.28f),
+        onSecondaryContainer = Snow,
+    )
+    MaterialTheme(colorScheme = scheme, content = content)
 }

@@ -28,7 +28,7 @@ fun ArtistsScreen(library: List<Band>, state: LazyListState, chooseFolders: () -
                     Header("Your library", "${count(library.size, "artist")} · ${count(albums, "album")}", "Bastet")
                 }
                 IconButton(onClick = chooseFolders) {
-                    Icon(painterResource(R.drawable.ic_folder), "Music folders", tint = Ice)
+                    Icon(painterResource(R.drawable.ic_folder), "Music folders", tint = MaterialTheme.colorScheme.primary)
                 }
             }
         }

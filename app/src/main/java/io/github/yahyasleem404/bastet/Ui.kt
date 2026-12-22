@@ -1,6 +1,7 @@
 package io.github.yahyasleem404.bastet
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -9,6 +10,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 
@@ -43,8 +46,11 @@ fun BastetApp(
     BackHandler(enabled = playingOpen || choosing || bandName != null) { back() }
 
     MaterialTheme(colorScheme = darkColorScheme(background = Night, surface = Night, primary = Ice, onPrimary = Night)) {
+        // The whole app takes its color from the song that is loaded.
+        val tint = rememberTint(player?.let { rememberNow(it).albumId })
+        Tinted(tint) {
         Surface(Modifier.fillMaxSize(), color = Night, contentColor = Snow) {
-            Column(Modifier.safeDrawingPadding()) {
+            Column(Modifier.background(Brush.verticalGradient(listOf(tint.wash, Night))).safeDrawingPadding()) {
                 if (playingOpen && player != null) {
                     NowPlaying(player) { playingOpen = false }
                     return@Column
@@ -65,7 +71,7 @@ fun BastetApp(
                     }
                 }
                 if (player != null) MiniPlayer(player) { playingOpen = true }
-                NavigationBar(containerColor = Night, windowInsets = WindowInsets(0.dp)) {
+                NavigationBar(containerColor = Color.Transparent, windowInsets = WindowInsets(0.dp)) {
                     listOf("Artists", "Albums").forEachIndexed { index, label ->
                         NavigationBarItem(
                             selected = tab == index,
@@ -81,6 +87,7 @@ fun BastetApp(
                     }
                 }
             }
+        }
         }
     }
 }
