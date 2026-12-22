@@ -19,6 +19,7 @@ import androidx.media3.common.Player
 fun BastetApp(
     library: List<Band>?, tracks: List<Track>, folders: Set<String>, allowed: Boolean, player: Player?,
     onFolders: (Set<String>) -> Unit, onAllow: () -> Unit, onPlay: (List<Track>, Int, Boolean) -> Unit,
+    openPlayer: Boolean, onPlayerOpened: () -> Unit,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var bandName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -31,6 +32,13 @@ fun BastetApp(
 
     val band = library?.find { it.name == bandName }
     val album = band?.albums?.find { it.id == albumId }
+
+    LaunchedEffect(openPlayer) {
+        if (openPlayer) {
+            playingOpen = true
+            onPlayerOpened()
+        }
+    }
 
     fun back() {
         when {

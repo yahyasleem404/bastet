@@ -1,5 +1,6 @@
 package io.github.yahyasleem404.bastet
 
+import android.app.PendingIntent
 import android.content.Intent
 import android.media.audiofx.AudioEffect
 import androidx.media3.common.AudioAttributes
@@ -15,6 +16,7 @@ import com.google.common.util.concurrent.ListenableFuture
 
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+    private var artLoader: ArtLoader? = null
 
     companion object {
         /** The audio session that equalizers attach to. */
@@ -44,7 +46,17 @@ class PlaybackService : MediaSessionService() {
         audioSession = Util.generateAudioSessionIdV21(this)
         player.audioSessionId = audioSession
         announce(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
-        session = MediaSession.Builder(this, player).setCallback(object : MediaSession.Callback {
+        val art = ArtLoader(this).also { artLoader = it }
+        // Tapping the notification opens the now-playing screen.
+        val openPlayer = PendingIntent.getActivity(
+            this, 0,
+            Intent(this, MainActivity::class.java).putExtra(MainActivity.OPEN_PLAYER, true),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        session = MediaSession.Builder(this, player)
+            .setBitmapLoader(art)
+            .setSessionActivity(openPlayer)
+            .setCallback(object : MediaSession.Callback {
             override fun onAddMediaItems(
                 mediaSession: MediaSession,
                 controller: MediaSession.ControllerInfo,
@@ -64,6 +76,7 @@ class PlaybackService : MediaSessionService() {
             release()
         }
         session = null
+        artLoader?.release()
         super.onDestroy()
     }
 }

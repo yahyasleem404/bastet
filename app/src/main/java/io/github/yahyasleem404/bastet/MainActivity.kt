@@ -2,6 +2,7 @@ package io.github.yahyasleem404.bastet
 
 import android.Manifest
 import android.content.ComponentName
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -25,9 +26,20 @@ class MainActivity : ComponentActivity() {
     private var future: ListenableFuture<MediaController>? = null
     private var player by mutableStateOf<MediaController?>(null)
     private var resumes by mutableIntStateOf(0)
+    private var openPlayer by mutableStateOf(false)
+
+    companion object {
+        const val OPEN_PLAYER = "open_player"
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(OPEN_PLAYER, false)) openPlayer = true
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) openPlayer = intent.getBooleanExtra(OPEN_PLAYER, false)
         val dark = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = dark, navigationBarStyle = dark)
 
@@ -58,6 +70,7 @@ class MainActivity : ComponentActivity() {
                     prefs.edit().putStringSet("folders", it).apply()
                 },
                 onAllow = { ask.launch(wanted) }, onPlay = ::play,
+                openPlayer = openPlayer, onPlayerOpened = { openPlayer = false },
             )
         }
     }
