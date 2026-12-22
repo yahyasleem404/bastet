@@ -6,7 +6,7 @@ A personal Android music player for a music collector, in a winter style.
 Open **Releases** on this repository, download `bastet.apk` from the latest one and open it on your phone.
 
 ## Now
-Library by band, discography oldest first, album view, background playback.
+Artists, all albums, discography pages, now-playing screen, music folder selection, background playback.
 
 ## Next
 Liner notes, ratings and collector stats.

@@ -43,12 +43,22 @@ class MainActivity : ComponentActivity() {
             val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
                 allowed = checkSelfPermission(audio) == PackageManager.PERMISSION_GRANTED
             }
-            var library by remember { mutableStateOf<List<Band>?>(null) }
+            var tracks by remember { mutableStateOf<List<Track>?>(null) }
+            val prefs = remember { getSharedPreferences("bastet", MODE_PRIVATE) }
+            var folders by remember { mutableStateOf(prefs.getStringSet("folders", emptySet())!!.toSet()) }
+            val library = remember(tracks, folders) { tracks?.let { buildLibrary(it, folders) } }
             LaunchedEffect(Unit) { if (!allowed) ask.launch(wanted) }
             LaunchedEffect(allowed, resumes) {
-                if (allowed) library = withContext(Dispatchers.IO) { loadLibrary(applicationContext) }
+                if (allowed) tracks = withContext(Dispatchers.IO) { loadTracks(applicationContext) }
             }
-            BastetApp(library, allowed, player, onAllow = { ask.launch(wanted) }, onPlay = ::play)
+            BastetApp(
+                library, tracks.orEmpty(), folders, allowed, player,
+                onFolders = {
+                    folders = it
+                    prefs.edit().putStringSet("folders", it).apply()
+                },
+                onAllow = { ask.launch(wanted) }, onPlay = ::play,
+            )
         }
     }
 
@@ -71,18 +81,19 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
-    private fun play(tracks: List<Track>, start: Int) {
+    private fun play(tracks: List<Track>, start: Int, shuffle: Boolean) {
         val controller = player ?: return
         val items = tracks.map { t ->
             MediaItem.Builder()
                 .setMediaId(t.id.toString())
                 .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(t.uri).build())
-                .setMediaMetadata(MediaMetadata.Builder().setTitle(t.title).setArtist(t.artist).setAlbumTitle(t.album).build())
+                .setMediaMetadata(MediaMetadata.Builder().setTitle(t.title).setArtist(t.artist).setAlbumTitle(t.album)
+                    .setArtworkUri(albumArt(t.albumId)).build())
                 .build()
         }
-        controller.shuffleModeEnabled = false
+        controller.shuffleModeEnabled = shuffle
         controller.repeatMode = Player.REPEAT_MODE_OFF
-        controller.setMediaItems(items, start, 0L)
+        controller.setMediaItems(items, if (shuffle) items.indices.random() else start, 0L)
         controller.prepare()
         controller.play()
     }

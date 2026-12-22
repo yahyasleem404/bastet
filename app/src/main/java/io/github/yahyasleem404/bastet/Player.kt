@@ -1,0 +1,155 @@
+package io.github.yahyasleem404.bastet
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.media3.common.Player
+import kotlinx.coroutines.delay
+
+private data class Now(
+    val title: String, val artist: String, val album: String, val albumId: Long?,
+    val playing: Boolean, val shuffle: Boolean, val repeat: Int,
+)
+
+private fun read(p: Player) = Now(
+    title = p.mediaMetadata.title?.toString().orEmpty(),
+    artist = p.mediaMetadata.artist?.toString().orEmpty(),
+    album = p.mediaMetadata.albumTitle?.toString().orEmpty(),
+    albumId = p.mediaMetadata.artworkUri?.lastPathSegment?.toLongOrNull(),
+    playing = p.playWhenReady && p.playbackState != Player.STATE_ENDED,
+    shuffle = p.shuffleModeEnabled,
+    repeat = p.repeatMode,
+)
+
+@Composable
+private fun rememberNow(player: Player): Now {
+    var now by remember(player) { mutableStateOf(read(player)) }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onEvents(p: Player, events: Player.Events) {
+                now = read(p)
+            }
+        }
+        now = read(player)
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    return now
+}
+
+private fun toggle(player: Player, playing: Boolean) {
+    if (playing) player.pause() else {
+        if (player.playbackState == Player.STATE_ENDED) player.seekTo(0, 0L)
+        player.play()
+    }
+}
+
+@Composable
+private fun Control(@DrawableRes icon: Int, label: String, active: Boolean = false, onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(painterResource(icon), label, tint = if (active) Ice else Snow)
+    }
+}
+
+@Composable
+fun MiniPlayer(player: Player, expand: () -> Unit) {
+    val now = rememberNow(player)
+    if (now.title.isEmpty()) return
+    Row(
+        Modifier.fillMaxWidth().background(Slate).clickable(onClickLabel = "Open now playing", onClick = expand)
+            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        now.albumId?.let { Cover(it, Modifier.width(44.dp)) }
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(now.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
+            Text(now.artist, maxLines = 1, color = Mist, fontSize = 12.sp)
+        }
+        Control(if (now.playing) R.drawable.ic_pause else R.drawable.ic_play, if (now.playing) "Pause" else "Play") {
+            toggle(player, now.playing)
+        }
+        Control(R.drawable.ic_next, "Next") { player.seekToNext() }
+    }
+}
+
+@Composable
+fun NowPlaying(player: Player, close: () -> Unit) {
+    val now = rememberNow(player)
+    var position by remember { mutableLongStateOf(player.currentPosition) }
+    var duration by remember { mutableLongStateOf(0L) }
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(player) {
+        while (true) {
+            position = player.currentPosition
+            duration = player.duration.coerceAtLeast(0)
+            delay(500)
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        TextButton(onClick = close, Modifier.align(Alignment.Start)) { Text("Close") }
+        now.albumId?.let { Cover(it, Modifier.padding(vertical = 20.dp).fillMaxWidth()) }
+        Text(now.title, style = serif(30), textAlign = TextAlign.Center, lineHeight = 36.sp)
+        Text(now.artist, Modifier.padding(top = 6.dp), color = Ice)
+        Text(now.album, color = Mist, fontSize = 13.sp)
+
+        val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+        Slider(
+            value = dragging ?: fraction,
+            onValueChange = { dragging = it },
+            onValueChangeFinished = {
+                dragging?.let {
+                    position = (it * duration).toLong()
+                    player.seekTo(position)
+                }
+                dragging = null
+            },
+            modifier = Modifier.padding(top = 20.dp),
+        )
+        Row(Modifier.fillMaxWidth()) {
+            Text(clock(dragging?.let { (it * duration).toLong() } ?: position), Modifier.weight(1f), color = Mist, fontSize = 12.sp)
+            Text(clock(duration), color = Mist, fontSize = 12.sp)
+        }
+
+        Row(
+            Modifier.fillMaxWidth().padding(top = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Control(R.drawable.ic_shuffle, if (now.shuffle) "Shuffle on" else "Shuffle off", now.shuffle) {
+                player.shuffleModeEnabled = !now.shuffle
+            }
+            Control(R.drawable.ic_prev, "Previous") { player.seekToPrevious() }
+            FilledIconButton(onClick = { toggle(player, now.playing) }, Modifier.size(72.dp)) {
+                Icon(
+                    painterResource(if (now.playing) R.drawable.ic_pause else R.drawable.ic_play),
+                    if (now.playing) "Pause" else "Play", Modifier.size(34.dp),
+                )
+            }
+            Control(R.drawable.ic_next, "Next") { player.seekToNext() }
+            val repeatLabel = when (now.repeat) {
+                Player.REPEAT_MODE_ONE -> "Repeating one"
+                Player.REPEAT_MODE_ALL -> "Repeating all"
+                else -> "Repeat off"
+            }
+            Control(R.drawable.ic_repeat, repeatLabel, now.repeat != Player.REPEAT_MODE_OFF) {
+                player.repeatMode = (now.repeat + 2) % 3
+            }
+        }
+        if (now.repeat == Player.REPEAT_MODE_ONE) Text("Repeating this song", color = Ice, fontSize = 12.sp)
+    }
+}
