@@ -126,6 +126,7 @@ fun NowPlaying(
             val equalizer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = close) { Text("Close") }
+                SleepButton()
                 TextButton(onClick = {
                     val panel = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
                         .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, PlaybackService.audioSession)

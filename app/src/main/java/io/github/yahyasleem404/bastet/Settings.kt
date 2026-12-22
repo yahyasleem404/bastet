@@ -1,5 +1,14 @@
 package io.github.yahyasleem404.bastet
 
+import android.app.Activity
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -9,7 +18,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -18,8 +27,41 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun SettingsScreen(name: String, onName: (String) -> Unit, chosenFolders: Int, chooseFolders: () -> Unit) {
+fun SettingsScreen(
+    name: String, onName: (String) -> Unit, chosenFolders: Int, tracks: List<Track>,
+    chooseFolders: () -> Unit, openRecap: () -> Unit,
+) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var restoreFrom by remember { mutableStateOf<Uri?>(null) }
+    fun say(message: String) = Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            val ok = withContext(Dispatchers.IO) { runCatching { writeBackup(context, uri, tracks) }.isSuccess }
+            say(if (ok) "Backup saved" else "The backup could not be saved")
+        }
+    }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { restoreFrom = it }
+    restoreFrom?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { restoreFrom = null },
+            title = { Text("Restore this backup?") },
+            text = { Text("It replaces your current favorites, notes, playlists, history and settings.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    restoreFrom = null
+                    scope.launch {
+                        val message = withContext(Dispatchers.IO) {
+                            runCatching { restoreBackup(context, uri, tracks) }.getOrNull()
+                        }
+                        say(message ?: "That file is not a readable Bastet backup")
+                        if (message != null) (context as? Activity)?.recreate()
+                    }
+                }) { Text("Restore") }
+            },
+            dismissButton = { TextButton(onClick = { restoreFrom = null }) { Text("Cancel") } },
+        )
+    }
     val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
         Header("Settings", "Make it yours")
@@ -60,6 +102,16 @@ fun SettingsScreen(name: String, onName: (String) -> Unit, chosenFolders: Int, c
         Text("Library", Modifier.padding(top = 20.dp, bottom = 8.dp), style = serif(22))
         OutlinedButton(onClick = chooseFolders) {
             Text(if (chosenFolders == 0) "Music folders: all" else "Music folders: ${count(chosenFolders, "folder")}")
+        }
+
+        Text("Listening", Modifier.padding(top = 24.dp, bottom = 8.dp), style = serif(22))
+        OutlinedButton(onClick = openRecap) { Text("Bastet Wrapped") }
+
+        Text("Backup", Modifier.padding(top = 24.dp, bottom = 4.dp), style = serif(22))
+        Text("Save a copy somewhere safe, such as your Drive.", color = Mist, fontSize = 12.sp)
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = { save.launch("bastet-backup-${LocalDate.now()}.json") }) { Text("Back up") }
+            OutlinedButton(onClick = { pick.launch(arrayOf("application/json", "application/octet-stream")) }) { Text("Restore") }
         }
 
         Text("About", Modifier.padding(top = 24.dp, bottom = 8.dp), style = serif(22))

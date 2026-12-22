@@ -143,6 +143,7 @@ fun HomeScreen(
     library: List<Band>, name: String, playingId: Long?, state: LazyListState, collection: CollectionStore,
     query: String, onQuery: (String) -> Unit,
     openBand: (String) -> Unit, openAlbum: (Album) -> Unit, onPlay: (List<Track>, Int, Boolean) -> Unit,
+    openRecap: () -> Unit,
 ) {
     val context = LocalContext.current
     val skin = Look.skin
@@ -157,6 +158,7 @@ fun HomeScreen(
     }
     val recent = remember(albums) { albums.sortedByDescending { it.added }.take(3) }
     val (quote, author) = quoteOfTheDay()
+    val daily = rememberAlbumOfTheDay(albums)
     val search = query.trim()
     val bands = remember(library, search) {
         if (search.isEmpty()) emptyList() else library.asSequence()
@@ -210,6 +212,21 @@ fun HomeScreen(
             }
         } else {
             item { QuoteCard(quote, author) }
+            if (daily != null) item {
+                Row(
+                    Modifier.padding(horizontal = 24.dp).padding(bottom = 14.dp).fillMaxWidth()
+                        .clip(RoundedCornerShape(skin.corner)).background(skin.card)
+                        .clickable { openAlbum(daily) }.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Cover(daily.id, Modifier.width(72.dp))
+                    Column(Modifier.padding(start = 14.dp)) {
+                        Text("Album of the day", color = skin.cardLabel, fontSize = 12.sp)
+                        Text(daily.title, style = serif(20), color = skin.onCard, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(daily.band, color = skin.cardMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
             if (last != null) item {
                 Featured(last.first, last.first.tracks[last.second]) {
                     if (playingId != lastId) onPlay(last.first.tracks, last.second, false)
@@ -228,6 +245,11 @@ fun HomeScreen(
                             Text(album.band, color = Mist, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
+                }
+            }
+            item {
+                OutlinedButton(onClick = openRecap, Modifier.padding(horizontal = 24.dp).padding(top = 20.dp).fillMaxWidth()) {
+                    Text("Your Bastet Wrapped")
                 }
             }
             if (favoriteArtists.isNotEmpty()) item {

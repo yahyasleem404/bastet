@@ -178,6 +178,7 @@ fun BandScreen(
             val year = if (album.year > 0) "${album.year} · " else ""
             AlbumTile(album, year + count(album.tracks.size, "track")) { open(album.id) }
         }
+        item(span = { GridItemSpan(maxLineSpan) }) { MissingAlbums(band) }
     }
 }
 

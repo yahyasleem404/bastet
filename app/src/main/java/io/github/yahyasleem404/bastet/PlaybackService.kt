@@ -18,6 +18,7 @@ import com.google.common.util.concurrent.ListenableFuture
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private var artLoader: ArtLoader? = null
+    private var tracker: Tracker? = null
 
     companion object {
         /** The audio session that equalizers attach to. */
@@ -52,6 +53,7 @@ class PlaybackService : MediaSessionService() {
                 prefs.edit().putLong("lastTrack", id).putLong("at_$id", System.currentTimeMillis()).apply()
             }
         })
+        tracker = Tracker(this, player)
         audioSession = Util.generateAudioSessionIdV21(this)
         player.audioSessionId = audioSession
         announce(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
@@ -80,6 +82,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         announce(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
+        tracker?.release()
         session?.run {
             player.release()
             release()

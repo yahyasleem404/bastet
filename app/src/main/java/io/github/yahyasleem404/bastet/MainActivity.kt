@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
             MediaItem.Builder()
                 .setMediaId(t.id.toString())
                 .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(t.uri).build())
-                .setMediaMetadata(MediaMetadata.Builder().setTitle(t.title).setArtist(t.artist).setAlbumTitle(t.album)
+                .setMediaMetadata(MediaMetadata.Builder().setTitle(t.title).setArtist(t.artist).setAlbumTitle(t.album).setAlbumArtist(t.band)
                     .setArtworkUri(albumArt(t.albumId)).build())
                 .build()
         }
