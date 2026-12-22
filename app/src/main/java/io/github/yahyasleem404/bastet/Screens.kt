@@ -1,5 +1,6 @@
 package io.github.yahyasleem404.bastet
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -11,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -123,7 +125,9 @@ fun BandScreen(band: Band, onPlay: (List<Track>, Int, Boolean) -> Unit, open: (L
 
 @Composable
 fun AlbumScreen(album: Album, onPlay: (List<Track>, Int, Boolean) -> Unit) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp)) {
+    val tint = rememberTint(album.id)
+    Tinted(tint) {
+    LazyColumn(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(tint.wash, Night))), contentPadding = PaddingValues(horizontal = 24.dp)) {
         item {
             Header(album.title, album.band + if (album.year > 0) " · ${album.year}" else "")
             Cover(album.id, Modifier.width(220.dp))
@@ -139,6 +143,7 @@ fun AlbumScreen(album: Album, onPlay: (List<Track>, Int, Boolean) -> Unit) {
             }
             HorizontalDivider(color = Line)
         }
+    }
     }
 }
 

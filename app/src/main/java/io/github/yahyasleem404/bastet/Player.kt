@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,7 +60,7 @@ private fun toggle(player: Player, playing: Boolean) {
 @Composable
 private fun Control(@DrawableRes icon: Int, label: String, active: Boolean = false, onClick: () -> Unit) {
     IconButton(onClick = onClick) {
-        Icon(painterResource(icon), label, tint = if (active) Ice else Snow)
+        Icon(painterResource(icon), label, tint = if (active) MaterialTheme.colorScheme.primary else Snow)
     }
 }
 
@@ -67,8 +68,9 @@ private fun Control(@DrawableRes icon: Int, label: String, active: Boolean = fal
 fun MiniPlayer(player: Player, expand: () -> Unit) {
     val now = rememberNow(player)
     if (now.title.isEmpty()) return
+    val tint = rememberTint(now.albumId)
     Row(
-        Modifier.fillMaxWidth().background(Slate).clickable(onClickLabel = "Open now playing", onClick = expand)
+        Modifier.fillMaxWidth().background(tint.wash).clickable(onClickLabel = "Open now playing", onClick = expand)
             .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -98,14 +100,17 @@ fun NowPlaying(player: Player, close: () -> Unit) {
         }
     }
 
+    val tint = rememberTint(now.albumId)
+
+    Tinted(tint) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 12.dp),
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(tint.wash, Night))).verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         TextButton(onClick = close, Modifier.align(Alignment.Start)) { Text("Close") }
         now.albumId?.let { Cover(it, Modifier.padding(vertical = 20.dp).fillMaxWidth()) }
         Text(now.title, style = serif(30), textAlign = TextAlign.Center, lineHeight = 36.sp)
-        Text(now.artist, Modifier.padding(top = 6.dp), color = Ice)
+        Text(now.artist, Modifier.padding(top = 6.dp), color = tint.accent)
         Text(now.album, color = Mist, fontSize = 13.sp)
 
         val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
@@ -150,6 +155,7 @@ fun NowPlaying(player: Player, close: () -> Unit) {
                 player.repeatMode = (now.repeat + 2) % 3
             }
         }
-        if (now.repeat == Player.REPEAT_MODE_ONE) Text("Repeating this song", color = Ice, fontSize = 12.sp)
+        if (now.repeat == Player.REPEAT_MODE_ONE) Text("Repeating this song", color = tint.accent, fontSize = 12.sp)
+    }
     }
 }
