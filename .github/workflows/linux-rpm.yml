@@ -1,0 +1,35 @@
+name: Fedora RPM
+
+on:
+  push:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/linux-rpm.yml"
+  pull_request:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/linux-rpm.yml"
+  workflow_dispatch:
+
+jobs:
+  package-rpm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+      - name: Install RPM tooling
+        run: sudo apt-get update && sudo apt-get install -y rpm
+      - name: Build RPM
+        working-directory: desktop
+        run: gradle --no-daemon packageRpm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bastet-fedora-rpm
+          path: desktop/build/compose/binaries/main/rpm/*.rpm
+          if-no-files-found: error
