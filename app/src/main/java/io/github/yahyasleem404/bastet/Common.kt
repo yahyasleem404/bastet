@@ -2,6 +2,7 @@ package io.github.yahyasleem404.bastet
 
 import android.graphics.Bitmap
 import android.util.Size
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -61,9 +63,10 @@ fun Cover(albumId: Long, modifier: Modifier) {
     }
     val corner = RoundedCornerShape(Look.skin.corner.coerceAtMost(6.dp))
     val border = Look.skin.coverBorder
-    val framed = modifier.aspectRatio(1f).clip(corner)
+    val framed = modifier.aspectRatio(1f).shadow(8.dp, corner).clip(corner)
     val shape = if (border != null) framed.border(2.dp, border, corner) else framed
-    val bitmap = art
-    if (bitmap != null) Image(bitmap.asImageBitmap(), null, shape, contentScale = ContentScale.Crop)
-    else Box(shape.background(Line))
+    Crossfade(targetState = art, label = "album artwork") { bitmap ->
+        if (bitmap != null) Image(bitmap.asImageBitmap(), null, shape, contentScale = ContentScale.Crop)
+        else Box(shape.background(Line))
+    }
 }
