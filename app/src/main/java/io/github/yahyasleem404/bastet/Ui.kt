@@ -215,7 +215,7 @@ private fun LoadingShelf() {
 }
 
 @Composable
-private fun Message(text: String, action: String? = null, onAction: () -> Unit = {})
+private fun Message(text: String, action: String? = null, onAction: () -> Unit = {}) {
     Column(
         Modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
