@@ -125,18 +125,19 @@ fun BastetApp(
                     }
                     if (player != null) MiniPlayer(player) { playingOpen = true }
                     Surface(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                        shape = RoundedCornerShape(50),
-                        color = Slate.copy(alpha = 0.96f),
-                        tonalElevation = 6.dp,
-                        shadowElevation = 10.dp,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                        shape = RoundedCornerShape(22.dp),
+                        color = Color(0xFF1B1711),
+                        tonalElevation = 0.dp,
+                        shadowElevation = 14.dp,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Ice.copy(alpha = .22f)),
                     ) {
-                        Row(Modifier.padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.padding(horizontal = 4.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                             tabs.forEachIndexed { index, item ->
                                 val selected = tab == index
-                                Box(
-                                    Modifier.weight(1f).clip(RoundedCornerShape(50))
-                                        .background(if (selected) Ice.copy(alpha = 0.22f) else Color.Transparent)
+                                Column(
+                                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                                        .background(if (selected) Ice.copy(alpha = .13f) else Color.Transparent)
                                         .clickable {
                                             tab = index
                                             bandName = null
@@ -145,14 +146,22 @@ fun BastetApp(
                                             recap = false
                                         }
                                         .semantics { contentDescription = item.label }
-                                        .padding(vertical = 11.dp),
-                                    contentAlignment = Alignment.Center,
+                                        .padding(vertical = 7.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
                                 ) {
                                     Icon(
                                         painter = painterResource(item.icon),
-                                        contentDescription = item.label,
-                                        tint = if (selected) Ice else Mist,
-                                        modifier = Modifier.size(22.dp),
+                                        contentDescription = null,
+                                        tint = if (selected) Ice else Mist.copy(alpha = .82f),
+                                        modifier = Modifier.size(19.dp),
+                                    )
+                                    Text(
+                                        item.label,
+                                        color = if (selected) Ice else Mist.copy(alpha = .82f),
+                                        fontSize = 9.sp,
+                                        letterSpacing = .2.sp,
+                                        maxLines = 1,
                                     )
                                 }
                             }
