@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -49,17 +48,14 @@ fun ArtistsScreen(
                         Cover(band.albums.last().id, Modifier.width(48.dp))
                         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                             Text(band.name, style = serif(21), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            collection.data.notes["artist:${band.name}"]?.takeIf { it.isNotBlank() }?.let {
-                                Text(it, color = Mist, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            NoteButton(collection.data.notes["artist:${band.name}"].orEmpty()) {
+                                collection.setNote("artist:${band.name}", it)
                             }
                         }
-                        FavoriteButton(band.name in collection.data.favoriteArtists, "${band.name} favorite") {
+                        FavoriteButton(band.name in collection.data.favoriteArtists, band.name) {
                             collection.toggleArtist(band.name)
                         }
                         Text(count(band.albums.size, "album"), color = Mist, fontSize = 13.sp)
-                    }
-                    NoteButton(collection.data.notes["artist:${band.name}"].orEmpty()) {
-                        collection.setNote("artist:${band.name}", it)
                     }
                     HorizontalDivider(color = Line)
                 }
@@ -70,13 +66,19 @@ fun ArtistsScreen(
                 .clip(RoundedCornerShape(16.dp)).background(Slate.copy(alpha = 0.55f))
                 .pointerInput(letters, artistIndexes) {
                     awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false)
-                        do {
-                            val event = awaitPointerEvent()
-                            val y = event.changes.first().position.y
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        fun jumpTo(y: Float) {
                             val index = ((y / size.height) * letters.size).toInt().coerceIn(0, letters.lastIndex)
-                            artistIndexes[letters[index]]?.let { scope.launch { state.animateScrollToItem(it + 1) } }
-                        } while (event.changes.any { it.pressed })
+                            artistIndexes[letters[index]]?.let { target ->
+                                scope.launch { state.animateScrollToItem(target + 1) }
+                            }
+                        }
+                        jumpTo(down.position.y)
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            jumpTo(event.changes.first().position.y)
+                            if (event.changes.none { it.pressed }) break
+                        }
                     }
                 },
             verticalArrangement = Arrangement.SpaceEvenly,
@@ -197,14 +199,11 @@ fun AlbumScreen(album: Album, onPlay: (List<Track>, Int, Boolean) -> Unit, colle
                         Text("${index + 1}. ${track.title}", Modifier.weight(1f).padding(end = 12.dp))
                         Text(clock(track.durationMs), color = Mist)
                     }
-                    collection.data.notes["song:${track.id}"]?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, Modifier.fillMaxWidth(), color = Mist, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         NoteButton(collection.data.notes["song:${track.id}"].orEmpty()) {
                             collection.setNote("song:${track.id}", it)
                         }
-                        FavoriteButton(track.id in collection.data.favoriteSongs, "${track.title} favorite") {
+                        FavoriteButton(track.id in collection.data.favoriteSongs, track.title) {
                             collection.toggleSong(track.id)
                         }
                         PlaylistButton(track.id, collection)

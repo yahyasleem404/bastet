@@ -7,14 +7,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import org.json.JSONObject
 
- data class CollectionData(
+data class CollectionData(
     val notes: Map<String, String> = emptyMap(),
     val favoriteSongs: Set<Long> = emptySet(),
     val favoriteArtists: Set<String> = emptySet(),
@@ -114,9 +116,36 @@ fun rememberCollectionStore(): CollectionStore {
 }
 
 @Composable
+fun FavoriteButton(favorite: Boolean, label: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(40.dp)) {
+        Icon(
+            painter = painterResource(if (favorite) R.drawable.ic_favorite else R.drawable.ic_favorite_outline),
+            contentDescription = if (favorite) "Remove $label from favorites" else "Add $label to favorites",
+            tint = if (favorite) Ice else Mist,
+            modifier = Modifier.size(21.dp),
+        )
+    }
+}
+
+@Composable
 fun NoteButton(note: String, onSave: (String) -> Unit) {
     var editing by rememberSaveable { mutableStateOf(false) }
-    TextButton(onClick = { editing = true }) { Text(if (note.isBlank()) "Add note" else "Edit note") }
+    Column(Modifier.fillMaxWidth()) {
+        if (note.isNotBlank()) {
+            Text(note, Modifier.fillMaxWidth(), color = Mist, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+        IconButton(
+            onClick = { editing = true },
+            modifier = Modifier.align(Alignment.End).size(32.dp),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_edit),
+                contentDescription = "Edit note",
+                tint = Ice,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    }
     if (editing) {
         var draft by remember(note) { mutableStateOf(note) }
         AlertDialog(
@@ -204,7 +233,7 @@ fun FavoritesScreen(
                             TextButton(onClick = { openArtist(band.name) }) {
                                 Text(band.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            TextButton(onClick = { collection.toggleArtist(band.name) }) { Text("♥") }
+                            FavoriteButton(true, "${band.name}") { collection.toggleArtist(band.name) }
                         }
                         NoteButton(collection.data.notes["artist:${band.name}"].orEmpty()) {
                             collection.setNote("artist:${band.name}", it)
@@ -225,14 +254,12 @@ fun FavoritesScreen(
                                 Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("${track.band} · ${track.album}", color = Mist, fontSize = 12.sp)
                             }
-                            TextButton(onClick = { collection.toggleSong(track.id) }) { Text("♥") }
+                            FavoriteButton(true, track.title) { collection.toggleSong(track.id) }
                         }
-                        Row {
-                            NoteButton(collection.data.notes["song:${track.id}"].orEmpty()) {
-                                collection.setNote("song:${track.id}", it)
-                            }
-                            PlaylistButton(track.id, collection)
+                        NoteButton(collection.data.notes["song:${track.id}"].orEmpty()) {
+                            collection.setNote("song:${track.id}", it)
                         }
+                        PlaylistButton(track.id, collection)
                         HorizontalDivider(color = Line)
                     }
                 }
