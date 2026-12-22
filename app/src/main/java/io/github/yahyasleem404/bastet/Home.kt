@@ -65,6 +65,24 @@ private fun Backdrop(modifier: Modifier) {
                     drawCircle(Color.White.copy(alpha = .65f), (1 + i % 3 * .6f) * density, at)
                 }
             }
+            "golden" -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF352717), Color(0xFF17120C), skin.night)))
+                // Restrained, architectural geometry: a warm halo and fine horizon lines.
+                drawCircle(
+                    color = Color(0xFFD5AA55).copy(alpha = .13f),
+                    radius = h * .48f,
+                    center = Offset(w * .82f, h * .05f),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.2f * density),
+                )
+                drawCircle(
+                    color = Color(0xFFD5AA55).copy(alpha = .08f),
+                    radius = h * .36f,
+                    center = Offset(w * .82f, h * .05f),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1f * density),
+                )
+                drawLine(Color(0xFFD5AA55).copy(alpha = .22f), Offset(0f, h * .78f), Offset(w, h * .78f), 1f * density)
+                drawLine(Color(0xFFD5AA55).copy(alpha = .10f), Offset(0f, h * .84f), Offset(w, h * .84f), 1f * density)
+            }
             "vinyl" -> {
                 val colors = listOf(0xFF8A4B2A, 0xFFD9A441, 0xFF4F5D3A, 0xFF6B2F2F, 0xFFD8C3A0, 0xFF355060).map { Color(it) }
                 var x = 0f
