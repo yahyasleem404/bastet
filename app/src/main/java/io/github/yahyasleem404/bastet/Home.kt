@@ -1,6 +1,5 @@
 package io.github.yahyasleem404.bastet
 
-import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -26,10 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.time.Instant
 import java.time.LocalTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 private fun greeting(name: String): String {
     val part = when (LocalTime.now().hour) {
@@ -139,11 +135,6 @@ private fun Featured(album: Album, track: Track, onClick: () -> Unit) {
     }
 }
 
-private fun lastHeard(context: Context, album: Album): Long {
-    val prefs = context.getSharedPreferences("bastet", Context.MODE_PRIVATE)
-    return album.tracks.maxOf { prefs.getLong("at_${it.id}", 0) }
-}
-
 @Composable
 fun HomeScreen(
     library: List<Band>, name: String, playingId: Long?, state: LazyListState,
@@ -159,9 +150,6 @@ fun HomeScreen(
         album.tracks.indexOfFirst { it.id == lastId }.takeIf { it >= 0 }?.let { album to it }
     }
     val recent = remember(albums) { albums.sortedByDescending { it.added }.take(3) }
-    val forgotten = remember(albums, playingId) {
-        albums.map { it to lastHeard(context, it) }.sortedBy { it.second }.take(3)
-    }
     val (quote, author) = quoteOfTheDay()
     val search = query.trim()
     val bands = remember(library, search) {
@@ -235,13 +223,6 @@ fun HomeScreen(
                         }
                     }
                 }
-            }
-            item { SectionTitle(skin.forgottenLabel) }
-            items(forgotten) { (album, at) ->
-                val day = DateTimeFormatter.ofPattern("d MMM")
-                val heard = if (at == 0L) "not played in Bastet yet"
-                else "last played " + Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).format(day)
-                ResultRow(album.title, "${album.band} · $heard") { openAlbum(album) }
             }
         }
     }
