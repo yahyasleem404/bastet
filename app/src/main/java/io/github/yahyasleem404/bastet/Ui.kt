@@ -1,6 +1,12 @@
 package io.github.yahyasleem404.bastet
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -86,7 +92,7 @@ fun BastetApp(
         val tint = rememberTint(player?.let { rememberNow(it).albumId })
         Tinted(tint) {
             Surface(Modifier.fillMaxSize().uiSoundEffects(), color = Night, contentColor = Snow) {
-                Column(Modifier.background(Brush.verticalGradient(listOf(tint.wash, Night))).safeDrawingPadding()) {
+                Column(Modifier.background(Brush.verticalGradient(listOf(tint.wash, Night))).safeDrawingPadding().animateContentSize()) {
                     if (playingOpen && player != null) {
                         NowPlaying(
                             player, collection,
@@ -124,7 +130,13 @@ fun BastetApp(
                             else -> ArtistsScreen(library, artistsState, collection) { bandName = it }
                         }
                     }
-                    if (player != null) MiniPlayer(player) { playingOpen = true }
+                    AnimatedVisibility(
+                        visible = player != null,
+                        enter = fadeIn() + slideInVertically { it / 3 },
+                        exit = fadeOut() + slideOutVertically { it / 3 },
+                    ) {
+                        player?.let { activePlayer -> MiniPlayer(activePlayer) { playingOpen = true } }
+                    }
                     Surface(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
                         shape = RoundedCornerShape(22.dp),
