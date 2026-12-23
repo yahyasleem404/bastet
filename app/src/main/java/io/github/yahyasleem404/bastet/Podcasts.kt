@@ -46,7 +46,7 @@ class PodcastStore(context:Context):SQLiteOpenHelper(context.applicationContext,
 
 
 /** Downloads only after an explicit user action; no WorkManager/background job is created. */
-suspend fun downloadPodcastEpisode(context:Context, episode:PodcastEpisode):String = withContext(Dispatchers.IO) {
+suspend fun downloadPodcastEpisode(context:Context, episode:PodcastEpisode, onProgress:(Long,Long)->Unit = {_,_->}):String = withContext(Dispatchers.IO) {
  require(episode.audioUrl.startsWith("https://",true)||episode.audioUrl.startsWith("http://",true)) { "This episode has no valid audio URL." }
  val directory=File(context.applicationContext.filesDir,"podcasts").apply { mkdirs() }
  val digest=MessageDigest.getInstance("SHA-256").digest(episode.guid.toByteArray()).joinToString("") { "%02x".format(it) }
@@ -64,7 +64,20 @@ suspend fun downloadPodcastEpisode(context:Context, episode:PodcastEpisode):Stri
  try {
   val code=connection.responseCode
   if(code !in 200..299) throw IllegalStateException("Download failed: server returned HTTP $code")
-  connection.inputStream.use { input -> temporary.outputStream().buffered().use { output -> input.copyTo(output) } }
+  val total=connection.contentLengthLong
+  var downloaded=0L
+  connection.inputStream.use { input ->
+   temporary.outputStream().buffered().use { output ->
+    val buffer=ByteArray(64*1024)
+    while(true) {
+     val count=input.read(buffer)
+     if(count<0) break
+     output.write(buffer,0,count)
+     downloaded+=count
+     onProgress(downloaded,total)
+    }
+   }
+  }
   if(!temporary.exists()||temporary.length()==0L) throw IllegalStateException("The downloaded episode is empty.")
   if(!temporary.renameTo(target)) {
    temporary.copyTo(target,overwrite=true)
