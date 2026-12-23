@@ -25,11 +25,57 @@ data class CollectionData(
 
 class CollectionStore(context: Context) {
     private val prefs = context.getSharedPreferences("bastet", Context.MODE_PRIVATE)
+
     var data by mutableStateOf(load())
         private set
 
-    private fun load(): CollectionData = runCatching {
-        val root = JSONObject(prefs.getString("collection", "{}") ?: "{}")
+    private fun load(): CollectionData {
+        migrateLegacyIfNeeded()?.let { return it }
+        return runCatching {
+            val notes = JSONObject(prefs.getString(KEY_NOTES, "{}") ?: "{}").let { json ->
+                buildMap {
+                    val keys = json.keys()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        json.optString(key).takeIf { it.isNotBlank() }?.let { put(key, it) }
+                    }
+                }
+            }
+            val songs = JSONArray(prefs.getString(KEY_SONGS, "[]") ?: "[]").toLongSet()
+            val artists = JSONArray(prefs.getString(KEY_ARTISTS, "[]") ?: "[]").toStringSet()
+            val playlistJson = JSONObject(prefs.getString(KEY_PLAYLISTS, "{}") ?: "{}")
+            val playlists = buildMap {
+                val keys = playlistJson.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    put(key, playlistJson.optJSONArray(key).toLongList())
+                }
+            }
+            CollectionData(notes, songs, artists, playlists)
+        }.getOrDefault(CollectionData())
+    }
+
+    /**
+     * One-time, non-destructive migration from the original combined JSON value.
+     * The legacy value is deliberately retained so older backups and recovery remain possible.
+     */
+    private fun migrateLegacyIfNeeded(): CollectionData? {
+        if (prefs.getBoolean(KEY_SCHEMA, false)) return null
+        val legacy = prefs.getString(LEGACY_KEY, "{}") ?: "{}"
+        val parsed = runCatching { parseCollection(JSONObject(legacy)) }
+        val value = parsed.getOrElse { CollectionData() }
+        val editor = prefs.edit()
+            .putString(KEY_NOTES, notesJson(value).toString())
+            .putString(KEY_SONGS, JSONArray(value.favoriteSongs).toString())
+            .putString(KEY_ARTISTS, JSONArray(value.favoriteArtists).toString())
+            .putString(KEY_PLAYLISTS, playlistsJson(value).toString())
+            .putBoolean(KEY_SCHEMA, true)
+        if (parsed.isFailure) editor.putString(KEY_LEGACY_INVALID, legacy)
+        // If commit fails, use the intact legacy value without marking migration complete.
+        return if (editor.commit()) null else value
+    }
+
+    private fun parseCollection(root: JSONObject): CollectionData {
         val notesJson = root.optJSONObject("notes") ?: JSONObject()
         val notes = buildMap {
             val keys = notesJson.keys()
@@ -38,8 +84,6 @@ class CollectionStore(context: Context) {
                 notesJson.optString(key).takeIf { it.isNotBlank() }?.let { put(key, it) }
             }
         }
-        val songs = root.optJSONArray("favoriteSongs").toLongSet()
-        val artists = root.optJSONArray("favoriteArtists").toStringSet()
         val playlistJson = root.optJSONObject("playlists") ?: JSONObject()
         val playlists = buildMap {
             val keys = playlistJson.keys()
@@ -48,8 +92,13 @@ class CollectionStore(context: Context) {
                 put(key, playlistJson.optJSONArray(key).toLongList())
             }
         }
-        CollectionData(notes, songs, artists, playlists)
-    }.getOrDefault(CollectionData())
+        return CollectionData(
+            notes = notes,
+            favoriteSongs = root.optJSONArray("favoriteSongs").toLongSet(),
+            favoriteArtists = root.optJSONArray("favoriteArtists").toStringSet(),
+            playlists = playlists,
+        )
+    }
 
     private fun JSONArray?.toLongList(): List<Long> = (0 until (this?.length() ?: 0))
         .mapNotNull { this?.optLong(it)?.takeIf { value -> value > 0 } }
@@ -59,18 +108,62 @@ class CollectionStore(context: Context) {
     private fun JSONArray?.toStringSet(): Set<String> = (0 until (this?.length() ?: 0))
         .mapNotNull { this?.optString(it)?.takeIf(String::isNotBlank) }.toSet()
 
-    private fun persist(next: CollectionData) {
-        val notes = JSONObject().apply { next.notes.forEach { (key, value) -> put(key, value) } }
-        val playlists = JSONObject().apply {
-            next.playlists.forEach { (name, ids) -> put(name, JSONArray(ids)) }
+    private fun notesJson(value: CollectionData) = JSONObject().apply {
+        value.notes.forEach { (key, note) -> put(key, note) }
+    }
+
+    private fun playlistsJson(value: CollectionData) = JSONObject().apply {
+        value.playlists.forEach { (name, ids) -> put(name, JSONArray(ids)) }
+    }
+
+    /** Backup format remains the same combined JSON structure used by previous versions. */
+    fun exportJson(): JSONObject = JSONObject()
+        .put("notes", notesJson(data))
+        .put("favoriteSongs", JSONArray(data.favoriteSongs))
+        .put("favoriteArtists", JSONArray(data.favoriteArtists))
+        .put("playlists", playlistsJson(data))
+
+    /** Replaces collection data from a backup while keeping the on-device split schema. */
+    fun replaceFromJson(root: JSONObject) {
+        val next = parseCollection(root)
+        val saved = prefs.edit()
+            .putString(KEY_NOTES, notesJson(next).toString())
+            .putString(KEY_SONGS, JSONArray(next.favoriteSongs).toString())
+            .putString(KEY_ARTISTS, JSONArray(next.favoriteArtists).toString())
+            .putString(KEY_PLAYLISTS, playlistsJson(next).toString())
+            .putBoolean(KEY_SCHEMA, true)
+            .commit()
+        check(saved) { "Could not save restored collection data" }
+        data = next
+    }
+
+    private fun ensureMigrationBeforeWrite() {
+        if (!prefs.getBoolean(KEY_SCHEMA, false)) {
+            check(migrateLegacyIfNeeded() == null) { "Could not migrate existing collection data" }
         }
-        val root = JSONObject().apply {
-            put("notes", notes)
-            put("favoriteSongs", JSONArray(next.favoriteSongs))
-            put("favoriteArtists", JSONArray(next.favoriteArtists))
-            put("playlists", playlists)
-        }
-        prefs.edit().putString("collection", root.toString()).apply()
+    }
+
+    private fun persistNotes(next: CollectionData) {
+        ensureMigrationBeforeWrite()
+        prefs.edit().putString(KEY_NOTES, notesJson(next).toString()).putBoolean(KEY_SCHEMA, true).apply()
+        data = next
+    }
+
+    private fun persistSongs(next: CollectionData) {
+        ensureMigrationBeforeWrite()
+        prefs.edit().putString(KEY_SONGS, JSONArray(next.favoriteSongs).toString()).putBoolean(KEY_SCHEMA, true).apply()
+        data = next
+    }
+
+    private fun persistArtists(next: CollectionData) {
+        ensureMigrationBeforeWrite()
+        prefs.edit().putString(KEY_ARTISTS, JSONArray(next.favoriteArtists).toString()).putBoolean(KEY_SCHEMA, true).apply()
+        data = next
+    }
+
+    private fun persistPlaylists(next: CollectionData) {
+        ensureMigrationBeforeWrite()
+        prefs.edit().putString(KEY_PLAYLISTS, playlistsJson(next).toString()).putBoolean(KEY_SCHEMA, true).apply()
         data = next
     }
 
@@ -78,37 +171,46 @@ class CollectionStore(context: Context) {
         val next = data.notes.toMutableMap().apply {
             if (note.isBlank()) remove(key) else put(key, note.trim())
         }
-        persist(data.copy(notes = next))
+        persistNotes(data.copy(notes = next))
     }
 
-    fun toggleSong(id: Long) = persist(data.copy(
+    fun toggleSong(id: Long) = persistSongs(data.copy(
         favoriteSongs = data.favoriteSongs.let { if (id in it) it - id else it + id },
     ))
 
-    fun toggleArtist(name: String) = persist(data.copy(
+    fun toggleArtist(name: String) = persistArtists(data.copy(
         favoriteArtists = data.favoriteArtists.let { if (name in it) it - name else it + name },
     ))
 
     fun createPlaylist(name: String): String? {
         val cleaned = name.trim().take(40)
         if (cleaned.isEmpty() || cleaned in data.playlists) return null
-        persist(data.copy(playlists = data.playlists + (cleaned to emptyList())))
+        persistPlaylists(data.copy(playlists = data.playlists + (cleaned to emptyList())))
         return cleaned
     }
 
     fun addToPlaylist(name: String, trackId: Long) {
         val playlist = data.playlists[name] ?: return
-        if (trackId !in playlist) persist(data.copy(playlists = data.playlists + (name to (playlist + trackId))))
+        if (trackId !in playlist) persistPlaylists(data.copy(playlists = data.playlists + (name to (playlist + trackId))))
     }
 
     fun removeFromPlaylist(name: String, trackId: Long) {
         val playlist = data.playlists[name] ?: return
-        persist(data.copy(playlists = data.playlists + (name to playlist.filterNot { it == trackId })))
+        persistPlaylists(data.copy(playlists = data.playlists + (name to playlist.filterNot { it == trackId })))
     }
 
-    fun deletePlaylist(name: String) = persist(data.copy(playlists = data.playlists - name))
-}
+    fun deletePlaylist(name: String) = persistPlaylists(data.copy(playlists = data.playlists - name))
 
+    private companion object {
+        const val LEGACY_KEY = "collection"
+        const val KEY_SCHEMA = "collection_schema_v2"
+        const val KEY_NOTES = "collection_v2_notes"
+        const val KEY_SONGS = "collection_v2_favorite_songs"
+        const val KEY_ARTISTS = "collection_v2_favorite_artists"
+        const val KEY_PLAYLISTS = "collection_v2_playlists"
+        const val KEY_LEGACY_INVALID = "collection_legacy_unparsed"
+    }
+}
 @Composable
 fun rememberCollectionStore(): CollectionStore {
     val context = androidx.compose.ui.platform.LocalContext.current

@@ -24,7 +24,7 @@ fun writeBackup(context: Context, uri: Uri, tracks: List<Track>) {
         .put("skin", prefs.getString("skin", "winter"))
         .put("coverColors", prefs.getBoolean("coverColors", true))
         .put("folders", JSONArray(prefs.getStringSet("folders", emptySet())))
-        .put("collection", JSONObject(prefs.getString("collection", "{}")!!))
+        .put("collection", CollectionStore(context).exportJson())
         .put("gaps", JSONObject(prefs.getString("gaps", "{}")!!))
         .put("history", StatsDb.get(context).export())
         .put("tracks", known)
@@ -83,12 +83,12 @@ fun restoreBackup(context: Context, uri: Uri, tracks: List<Track>): String {
 
     // Everything has been read without error, so it is safe to write.
     StatsDb.get(context).replaceAll(history)
+    CollectionStore(context).replaceFromJson(collection)
     context.getSharedPreferences("bastet", Context.MODE_PRIVATE).edit()
         .putString("name", root.getString("name"))
         .putString("skin", root.getString("skin"))
         .putBoolean("coverColors", root.getBoolean("coverColors"))
         .putStringSet("folders", folders)
-        .putString("collection", collection.toString())
         .putString("gaps", root.getJSONObject("gaps").toString())
         .apply()
     return if (lost == 0) "Backup restored" else "Restored. ${count(lost, "item")} had no matching song on this phone."

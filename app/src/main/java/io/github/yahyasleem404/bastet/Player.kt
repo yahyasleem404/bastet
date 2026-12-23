@@ -8,6 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,13 +25,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackParameters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import coil.compose.SubcomposeAsyncImage
 
 data class Now(
     val trackId: Long?,
@@ -114,9 +120,21 @@ fun NowPlaying(
     player: Player, collection: CollectionStore, close: () -> Unit, openArtist: (String) -> Unit,
 ) {
     val now = rememberNow(player)
+    val isPodcast = player.currentMediaItem?.mediaId?.startsWith("podcast:") == true
+    var speed by remember(player) { mutableFloatStateOf(player.playbackParameters.speed) }
     var position by remember { mutableLongStateOf(player.currentPosition) }
     var duration by remember { mutableLongStateOf(0L) }
     var dragging by remember { mutableStateOf<Float?>(null) }
+    val podcastMetadata = player.currentMediaItem?.mediaMetadata?.extras
+    val podcastShowTitle = podcastMetadata?.getString("bastet.podcast.showTitle").orEmpty()
+    val podcastDescription = podcastMetadata?.getString("bastet.podcast.description").orEmpty().let { android.text.Html.fromHtml(it, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim() }
+    val podcastImage = podcastMetadata?.getString("bastet.podcast.image").orEmpty()
+    val chaptersUrl = podcastMetadata?.getString("bastet.podcast.chaptersUrl").orEmpty()
+    var chaptersExpanded by rememberSaveable(chaptersUrl) { mutableStateOf(false) }
+    val chapters by produceState<List<PodcastChapter>>(emptyList(), chaptersUrl) {
+        value = emptyList()
+        if (chaptersUrl.isNotBlank()) value = try { fetchPodcastChapters(chaptersUrl) } catch (_: Exception) { emptyList() }
+    }
     LaunchedEffect(player) {
         while (true) {
             position = player.currentPosition
@@ -163,6 +181,12 @@ fun NowPlaying(
                         textAlign = TextAlign.Center, fontSize = 17.sp, lineHeight = 28.sp,
                     )
                 }
+            } else if (isPodcast && podcastImage.startsWith("http")) {
+                SubcomposeAsyncImage(model = podcastImage, contentDescription = "Podcast artwork",
+                    modifier = Modifier.padding(vertical = 24.dp).fillMaxWidth(.88f).aspectRatio(1f),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    loading = { CircularProgressIndicator(color = tint.accent) },
+                    error = { Text("Podcast", color = Mist) })
             } else {
                 now.albumId?.let { Cover(it, Modifier.padding(vertical = 24.dp).fillMaxWidth(.88f), requestedSize = 1600) }
             }
@@ -170,12 +194,49 @@ fun NowPlaying(
                 TextButton(onClick = { showLyrics = !showLyrics }) { Text(if (showLyrics) "Show cover" else "Lyrics") }
             }
             Text(now.title, style = serif(34), textAlign = TextAlign.Center, lineHeight = 39.sp, color = Snow)
-            Text(
-                now.artist,
-                Modifier.padding(top = 6.dp).clickable { openArtist(now.artist) },
-                color = tint.accent,
-            )
-            Text(now.album.uppercase(), color = Mist, fontSize = 10.sp, letterSpacing = 1.4.sp)
+            if (isPodcast) {
+                Text(podcastShowTitle.ifBlank { "Podcast" }, Modifier.padding(top = 8.dp), color = tint.accent, textAlign = TextAlign.Center)
+                if (now.artist.isNotBlank() && now.artist != podcastShowTitle) Text(now.artist, color = Mist, fontSize = 12.sp, textAlign = TextAlign.Center)
+            } else {
+                Text(now.artist, Modifier.padding(top = 6.dp).clickable { openArtist(now.artist) }, color = tint.accent)
+                Text(now.album.uppercase(), color = Mist, fontSize = 10.sp, letterSpacing = 1.4.sp)
+            }
+            if (isPodcast) {
+                if (podcastDescription.isNotBlank()) {
+                    var notesExpanded by rememberSaveable(now.title) { mutableStateOf(false) }
+                    Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+                        TextButton(onClick = { notesExpanded = !notesExpanded }) { Text(if (notesExpanded) "Hide episode notes" else "Episode notes") }
+                        if (notesExpanded) Text(podcastDescription, Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), color = Mist, fontSize = 13.sp, lineHeight = 20.sp)
+                    }
+                }
+                if (chapters.isNotEmpty()) {
+                    val activeChapter = chapters.indexOfLast { it.startTime * 1000L <= position }
+                    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                        TextButton(onClick = { chaptersExpanded = !chaptersExpanded }, modifier = Modifier.fillMaxWidth()) {
+                            Text((if (chaptersExpanded) "⌄  Chapters (" else "›  Chapters (") + chapters.size + ")")
+                        }
+                        if (chaptersExpanded) {
+                            chapters.forEach { chapter ->
+                                Row(Modifier.fillMaxWidth().clickable { player.seekTo(chapter.startTime * 1000L) }.padding(vertical = 9.dp, horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(String.format(java.util.Locale.US, "%d:%02d", chapter.startTime / 60, chapter.startTime % 60), color = tint.accent, fontSize = 11.sp, modifier = Modifier.width(48.dp))
+                                    Text(chapter.title, Modifier.weight(1f), color = if (chapters.indexOf(chapter) == activeChapter) tint.accent else Snow, fontSize = 13.sp, fontWeight = if (chapters.indexOf(chapter) == activeChapter) FontWeight.Bold else FontWeight.Medium)
+                                }
+                                HorizontalDivider(color = tint.accent.copy(alpha = .14f))
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { player.seekTo((player.currentPosition - 15_000L).coerceAtLeast(0L)) }) { Text("−15s") }
+                    TextButton(onClick = {
+                        val rates = listOf(1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f)
+                        val next = rates[(rates.indexOfFirst { it >= speed - .01f }.let { if (it < 0) 0 else it } + 1) % rates.size]
+                        player.setPlaybackParameters(PlaybackParameters(next))
+                        speed = next
+                    }) { Text(String.format(java.util.Locale.US, "%.2gx", speed)) }
+                    TextButton(onClick = { player.seekTo((player.currentPosition + 30_000L).coerceAtMost(duration.takeIf { it > 0 } ?: Long.MAX_VALUE)) }) { Text("+30s") }
+                }
+            }
             now.trackId?.let { id ->
                 NoteButton(collection.data.notes["song:$id"].orEmpty()) {
                     collection.setNote("song:$id", it)

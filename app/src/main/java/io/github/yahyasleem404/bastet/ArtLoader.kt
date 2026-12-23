@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.LruCache
 import android.util.Size
 import androidx.media3.common.util.BitmapLoader
 import com.google.common.util.concurrent.ListenableFuture
@@ -11,7 +12,31 @@ import com.google.common.util.concurrent.MoreExecutors
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 
-/** Gives the notification the same covers the app shows. Album art has to be read as a thumbnail. */
+/**
+ * Process-wide memory cache shared by Compose covers and Media3 notification artwork.
+ * Keys include the content URI and requested dimensions so differently sized renders
+ * cannot accidentally reuse an unsuitable thumbnail.
+ */
+object ArtworkCache {
+    private val cache = object : LruCache<String, Bitmap>(
+        (Runtime.getRuntime().maxMemory() / 8).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    ) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
+    }
+
+    @Synchronized
+    fun load(context: Context, uri: Uri, size: Int): Bitmap {
+        val key = "$uri@$size"
+        cache.get(key)?.let { if (!it.isRecycled) return it }
+        val bitmap = context.applicationContext.contentResolver.loadThumbnail(
+            uri, Size(size, size), null
+        )
+        cache.put(key, bitmap)
+        return bitmap
+    }
+}
+
+/** Gives the notification the same cached covers the app shows. */
 class ArtLoader(private val context: Context) : BitmapLoader {
     private val executor = MoreExecutors.listeningDecorator(Executors.newSingleThreadExecutor())
 
@@ -28,7 +53,7 @@ class ArtLoader(private val context: Context) : BitmapLoader {
     })
 
     override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> = executor.submit(Callable {
-        context.contentResolver.loadThumbnail(uri, Size(720, 720), null)
+        ArtworkCache.load(context, uri, 720)
     })
 
     fun release() = executor.shutdown()

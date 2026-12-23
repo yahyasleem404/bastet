@@ -71,7 +71,7 @@ fun Cover(albumId: Long, modifier: Modifier, requestedSize: Int = 720) {
     val art by produceState<Bitmap?>(null, albumId, requestedSize) {
         value = withContext(Dispatchers.IO) {
             runCatching {
-                context.contentResolver.loadThumbnail(albumArt(albumId), Size(requestedSize, requestedSize), null)
+                ArtworkCache.load(context, albumArt(albumId), requestedSize)
             }.getOrNull()
         }
     }

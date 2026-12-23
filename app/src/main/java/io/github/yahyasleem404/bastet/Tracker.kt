@@ -16,7 +16,12 @@ class Tracker(context: Context, private val player: ExoPlayer) : Player.Listener
     private val writer = Executors.newSingleThreadExecutor()
     private var lastTick = SystemClock.elapsedRealtime()
 
-    // Only touched on the writer thread.
+    // Timing state is confined to the player's application thread.
+    private var pendingListen: Listen? = null
+    private var pendingMs = 0L
+    private var lastFlush = lastTick
+
+    // Database row state is confined to the writer thread.
     private var row = -1L
     private var heard = 0L
 
@@ -35,29 +40,71 @@ class Tracker(context: Context, private val player: ExoPlayer) : Player.Listener
 
     private fun record() {
         val now = SystemClock.elapsedRealtime()
-        val passed = now - lastTick
+        val passed = (now - lastTick).coerceAtLeast(0L)
         lastTick = now
-        val item = player.currentMediaItem ?: return
-        val id = item.mediaId.toLongOrNull() ?: return
-        if (!player.isPlaying) return
-        val data = item.mediaMetadata
-        val listen = Listen(
-            id, data.title?.toString().orEmpty(),
-            (data.albumArtist ?: data.artist)?.toString().orEmpty(),
-            data.albumTitle?.toString().orEmpty(), System.currentTimeMillis(), 0,
-        )
-        writer.execute {
-            if (row < 0) {
-                heard = 0
-                row = db.add(listen)
+
+        val item = player.currentMediaItem
+        val id = item?.mediaId?.toLongOrNull()
+        if (player.isPlaying && item != null && id != null) {
+            val data = item.mediaMetadata
+            val listen = Listen(
+                id, data.title?.toString().orEmpty(),
+                (data.albumArtist ?: data.artist)?.toString().orEmpty(),
+                data.albumTitle?.toString().orEmpty(), System.currentTimeMillis(), 0,
+            )
+
+            if (pendingListen?.trackId != id) {
+                flushPending()
+                writer.execute {
+                    row = -1L
+                    heard = 0L
+                }
+                pendingListen = listen
             }
-            heard += passed.coerceAtMost(2000)
-            db.setTime(row, heard)
+            pendingMs += passed.coerceAtMost(2000L)
+        }
+
+        if (pendingMs >= 15_000L || now - lastFlush >= 15_000L) {
+            flushPending()
         }
     }
 
+    /** Queue one database update for the accumulated interval, never one per second. */
+    private fun flushPending() {
+        val listen = pendingListen
+        val elapsed = pendingMs
+        if (listen != null && elapsed > 0L) {
+            writer.execute {
+                if (row < 0L) {
+                    row = db.add(listen)
+                    heard = 0L
+                }
+                if (row >= 0L) {
+                    heard += elapsed
+                    db.setTime(row, heard)
+                }
+            }
+        }
+        pendingMs = 0L
+        lastFlush = SystemClock.elapsedRealtime()
+    }
+
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-        writer.execute { row = -1 }
+        flushPending()
+        pendingListen = null
+        writer.execute {
+            row = -1L
+            heard = 0L
+        }
+        lastTick = SystemClock.elapsedRealtime()
+    }
+
+    override fun onIsPlayingChanged(isPlaying: Boolean) {
+        if (!isPlaying) {
+            flushPending()
+        } else {
+            lastTick = SystemClock.elapsedRealtime()
+        }
     }
 
     private fun albumAt(index: Int) =
@@ -83,6 +130,7 @@ class Tracker(context: Context, private val player: ExoPlayer) : Player.Listener
 
     fun release() {
         handler.removeCallbacks(tick)
+        flushPending()
         player.removeListener(this)
         writer.shutdown()
     }
