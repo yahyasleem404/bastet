@@ -1,6 +1,11 @@
 package io.github.yahyasleem404.bastet
 
 import android.content.Context
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.os.Build
+import android.content.pm.ServiceInfo
+import androidx.core.app.NotificationCompat
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.net.Uri
@@ -107,6 +112,14 @@ class PodcastRefreshWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
  override suspend fun doWork():Result=withContext(Dispatchers.IO) {
   val store=PodcastStore(applicationContext)
   try {
+   val manager=applicationContext.getSystemService(NotificationManager::class.java)
+   if(Build.VERSION.SDK_INT>=26) manager.createNotificationChannel(NotificationChannel("podcast_downloads","Podcast downloads",NotificationManager.IMPORTANCE_LOW))
+   val notification=NotificationCompat.Builder(applicationContext,"podcast_downloads")
+    .setSmallIcon(android.R.drawable.stat_sys_download)
+    .setContentTitle("Bastet Podcasts")
+    .setContentText("Checking subscriptions and downloading new episodes")
+    .setOngoing(true).setOnlyAlertOnce(true).build()
+   if(Build.VERSION.SDK_INT>=29) setForeground(ForegroundInfo(7312,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)) else setForeground(ForegroundInfo(7312,notification))
    val auto=store.autoDownloadFeeds()
    for(show in store.shows()) {
     val (_,fresh)=parsePodcastFeed(show.feed)
