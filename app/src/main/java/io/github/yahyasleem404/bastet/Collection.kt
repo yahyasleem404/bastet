@@ -137,7 +137,14 @@ class CollectionStore(context: Context) {
         data = next
     }
 
+    private fun ensureMigrationBeforeWrite() {
+        if (!prefs.getBoolean(KEY_SCHEMA, false)) {
+            check(migrateLegacyIfNeeded() == null) { "Could not migrate existing collection data" }
+        }
+    }
+
     private fun persistNotes(next: CollectionData) {
+        ensureMigrationBeforeWrite()
         prefs.edit().putString(KEY_NOTES, notesJson(next).toString()).putBoolean(KEY_SCHEMA, true).apply()
         data = next
     }
