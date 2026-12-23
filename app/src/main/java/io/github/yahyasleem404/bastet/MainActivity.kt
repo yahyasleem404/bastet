@@ -27,6 +27,7 @@ class MainActivity : ComponentActivity() {
     private var player by mutableStateOf<MediaController?>(null)
     private var resumes by mutableIntStateOf(0)
     private var openPlayer by mutableStateOf(false)
+    private var pendingPodcast: PodcastEpisode? = null
 
     companion object {
         const val OPEN_PLAYER = "open_player"
@@ -98,7 +99,15 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         future = MediaController.Builder(this, token).buildAsync().also { f ->
-            f.addListener({ if (!f.isCancelled) player = f.get() }, mainExecutor)
+            f.addListener({
+                try {
+                    if (!f.isCancelled) {
+                        val connected = f.get()
+                        player = connected
+                        pendingPodcast?.let { episode -> pendingPodcast = null; startPodcast(connected, episode) }
+                    }
+                } catch (_: Exception) { pendingPodcast = null }
+            }, mainExecutor)
         }
     }
 
@@ -114,12 +123,22 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun playPodcast(episode: PodcastEpisode) {
-        val controller = player ?: return
-        val uri = episode.localPath?.let { android.net.Uri.fromFile(java.io.File(it)) } ?: android.net.Uri.parse(episode.audioUrl)
+        val controller = player
+        if (controller == null) {
+            pendingPodcast = episode
+            return
+        }
+        startPodcast(controller, episode)
+    }
+
+    private fun startPodcast(controller: MediaController, episode: PodcastEpisode) {
+        val local = episode.localPath?.let { java.io.File(it) }?.takeIf { it.exists() }
+        val uri = local?.let { android.net.Uri.fromFile(it) } ?: android.net.Uri.parse(episode.audioUrl)
         val item = MediaItem.Builder()
             .setMediaId("podcast:" + episode.guid)
-            .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build())
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(episode.title).setArtist(episode.feed).setAlbumTitle("Podcast").setArtworkUri(android.net.Uri.parse(episode.image)).build())
+            .setUri(uri)
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(episode.title).setArtist(episode.feed)
+                .setAlbumTitle("Podcast").setArtworkUri(episode.image.takeIf { it.startsWith("http") }?.let(android.net.Uri::parse)).build())
             .build()
         controller.setMediaItem(item)
         controller.prepare()
