@@ -35,6 +35,8 @@ fun SettingsScreen(
     podcastsEnabled: Boolean, onPodcastsEnabled: (Boolean) -> Unit,
     navigationOrder: List<String>, visibleNavigationTabs: Set<String>,
     onNavigationChange: (List<String>, Set<String>) -> Unit,
+    homeSectionOrder: List<String>, visibleHomeSections: Set<String>,
+    onHomeSectionsChange: (List<String>, Set<String>) -> Unit,
     chooseFolders: () -> Unit, openRecap: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -149,6 +151,38 @@ fun SettingsScreen(
             }
         }
 
+        Text("Home screen", Modifier.padding(top = 24.dp, bottom = 4.dp), style = serif(22))
+        Text("Choose which Home sections appear and arrange their order. The greeting and search stay at the top.", color = Mist, fontSize = 12.sp)
+        val homeSectionLabels = listOf(
+            "quote" to "Quote",
+            "album_of_day" to "Album of the day",
+            "continue_listening" to "Continue listening",
+            "recently_added" to "Recently added",
+            "wrapped" to "Bastet Wrapped",
+            "favorite_artists" to "Favorite artists",
+        )
+        homeSectionOrder.forEachIndexed { index, id ->
+            val label = homeSectionLabels.firstOrNull { it.first == id }?.second ?: return@forEachIndexed
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = id in visibleHomeSections, onCheckedChange = { checked ->
+                    val updated = visibleHomeSections.toMutableSet().apply { if (checked) add(id) else remove(id) }
+                    onHomeSectionsChange(homeSectionOrder, updated)
+                })
+                Text(label, Modifier.weight(1f).padding(start = 6.dp, end = 8.dp))
+                IconButton(onClick = {
+                    val updated = homeSectionOrder.toMutableList()
+                    val moved = updated.removeAt(index)
+                    updated.add(index - 1, moved)
+                    onHomeSectionsChange(updated, visibleHomeSections)
+                }, enabled = index > 0) { Text("↑", color = if (index > 0) Snow else Mist) }
+                IconButton(onClick = {
+                    val updated = homeSectionOrder.toMutableList()
+                    val moved = updated.removeAt(index)
+                    updated.add(index + 1, moved)
+                    onHomeSectionsChange(updated, visibleHomeSections)
+                }, enabled = index < homeSectionOrder.lastIndex) { Text("↓", color = if (index < homeSectionOrder.lastIndex) Snow else Mist) }
+            }
+        }
         Text("Theme", Modifier.padding(top = 24.dp, bottom = 4.dp), style = serif(22))
         Skins.forEach { skin ->
             Row(
