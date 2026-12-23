@@ -104,7 +104,7 @@ object PodcastScheduler {
  }
  fun refresh(c:Context) {
   val request=OneTimeWorkRequestBuilder<PodcastRefreshWorker>().setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
-  WorkManager.getInstance(c).enqueue(request)
+  WorkManager.getInstance(c).enqueueUniqueWork("podcast_refresh_manual",ExistingWorkPolicy.KEEP,request)
  }
 }
 
@@ -112,16 +112,19 @@ class PodcastRefreshWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
  override suspend fun doWork():Result=withContext(Dispatchers.IO) {
   val store=PodcastStore(applicationContext)
   try {
-   val manager=applicationContext.getSystemService(NotificationManager::class.java)
-   if(Build.VERSION.SDK_INT>=26) manager.createNotificationChannel(NotificationChannel("podcast_downloads","Podcast downloads",NotificationManager.IMPORTANCE_LOW))
-   val notification=NotificationCompat.Builder(applicationContext,"podcast_downloads")
-    .setSmallIcon(android.R.drawable.stat_sys_download)
-    .setContentTitle("Bastet Podcasts")
-    .setContentText("Checking subscriptions and downloading new episodes")
-    .setOngoing(true).setOnlyAlertOnce(true).build()
-   if(Build.VERSION.SDK_INT>=29) setForeground(ForegroundInfo(7312,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)) else setForeground(ForegroundInfo(7312,notification))
+   val subscribed=store.shows()
+   if(subscribed.isNotEmpty()) {
+    val manager=applicationContext.getSystemService(NotificationManager::class.java)
+    if(Build.VERSION.SDK_INT>=26) manager.createNotificationChannel(NotificationChannel("podcast_downloads","Podcast downloads",NotificationManager.IMPORTANCE_LOW))
+    val notification=NotificationCompat.Builder(applicationContext,"podcast_downloads")
+     .setSmallIcon(android.R.drawable.stat_sys_download)
+     .setContentTitle("Bastet Podcasts")
+     .setContentText("Checking subscriptions and downloading new episodes")
+     .setOngoing(true).setOnlyAlertOnce(true).build()
+    if(Build.VERSION.SDK_INT>=29) setForeground(ForegroundInfo(7312,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)) else setForeground(ForegroundInfo(7312,notification))
+   }
    val auto=store.autoDownloadFeeds()
-   for(show in store.shows()) {
+   for(show in subscribed) {
     val (_,fresh)=parsePodcastFeed(show.feed)
     fresh.forEach { store.upsert(it) }
     if(show.feed in auto) for(ep in fresh.take(3)) {
