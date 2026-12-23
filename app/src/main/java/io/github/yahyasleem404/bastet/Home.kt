@@ -114,9 +114,12 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun QuoteCard(quote: String, author: String) {
+private fun QuoteCard(quote: String, author: String, onSave: (String?, String?) -> Unit) {
     val skin = Look.skin
     val shape = RoundedCornerShape(skin.corner + 4.dp)
+    var editing by remember { mutableStateOf(false) }
+    var draftQuote by remember(quote) { mutableStateOf(quote) }
+    var draftAuthor by remember(author) { mutableStateOf(author) }
     Surface(
         modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp).fillMaxWidth(),
         shape = shape,
@@ -132,9 +135,42 @@ private fun QuoteCard(quote: String, author: String) {
             Row(verticalAlignment = Alignment.Top) {
                 Text("“", style = serif(40), color = Ice, lineHeight = 42.sp)
                 Text(quote, Modifier.weight(1f).padding(start = 8.dp, top = 4.dp), style = serif(20), lineHeight = 27.sp)
+                TextButton(onClick = { draftQuote = quote; draftAuthor = author; editing = true }) { Text("Edit") }
             }
             Text(author, Modifier.align(Alignment.End).padding(top = 10.dp), color = skin.cardLabel, fontSize = 13.sp)
         }
+    }
+    if (editing) {
+        AlertDialog(
+            onDismissRequest = { editing = false },
+            title = { Text("Edit featured quote") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        draftQuote, { draftQuote = it }, modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Quote") }, minLines = 3, maxLines = 6,
+                    )
+                    OutlinedTextField(
+                        draftAuthor, { draftAuthor = it }, modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Author") }, singleLine = true,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (draftQuote.isNotBlank()) {
+                        onSave(draftQuote.trim(), draftAuthor.trim())
+                        editing = false
+                    }
+                }, enabled = draftQuote.isNotBlank()) { Text("Save") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { onSave(null, null); editing = false }) { Text("Restore default") }
+                    TextButton(onClick = { editing = false }) { Text("Cancel") }
+                }
+            },
+        )
     }
 }
 
@@ -183,7 +219,12 @@ fun HomeScreen(
         album.tracks.indexOfFirst { it.id == lastId }.takeIf { it >= 0 }?.let { album to it }
     }
     val recent = remember(albums) { albums.sortedByDescending { it.added }.take(3) }
-    val (quote, author) = quoteOfTheDay()
+    val quotePrefs = remember(context) { context.getSharedPreferences("bastet", Context.MODE_PRIVATE) }
+    var customQuote by remember(context) { mutableStateOf(quotePrefs.getString("homeQuote", null)) }
+    var customQuoteAuthor by remember(context) { mutableStateOf(quotePrefs.getString("homeQuoteAuthor", null)) }
+    val defaultQuote = quoteOfTheDay()
+    val quote = customQuote ?: defaultQuote.first
+    val author = customQuoteAuthor ?: defaultQuote.second
     val daily = rememberAlbumOfTheDay(albums)
     val search = query.trim()
     val bands = remember(library, search) {
@@ -239,7 +280,16 @@ fun HomeScreen(
         } else {
             homeSectionOrder.filter { it in visibleHomeSections }.forEach { section ->
                 when (section) {
-                    "quote" -> item(key = "home_quote") { QuoteCard(quote, author) }
+                    "quote" -> item(key = "home_quote") {
+                        QuoteCard(quote, author) { text, byline ->
+                            customQuote = text
+                            customQuoteAuthor = byline
+                            quotePrefs.edit().apply {
+                                if (text == null) remove("homeQuote") else putString("homeQuote", text)
+                                if (byline == null) remove("homeQuoteAuthor") else putString("homeQuoteAuthor", byline)
+                            }.apply()
+                        }
+                    }
                     "album_of_day" -> if (daily != null) item(key = "home_album_of_day") {
                         Row(
                             Modifier.padding(horizontal = 24.dp).padding(bottom = 14.dp).fillMaxWidth()
