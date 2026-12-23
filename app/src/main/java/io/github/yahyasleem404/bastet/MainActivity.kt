@@ -246,14 +246,7 @@ class MainActivity : ComponentActivity() {
 
     private fun play(tracks: List<Track>, start: Int, shuffle: Boolean) {
         val controller = player ?: return
-        val items = tracks.map { t ->
-            MediaItem.Builder()
-                .setMediaId(t.id.toString())
-                .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(t.uri).build())
-                .setMediaMetadata(MediaMetadata.Builder().setTitle(t.title).setArtist(t.artist).setAlbumTitle(t.album).setAlbumArtist(t.band)
-                    .setArtworkUri(albumArt(t.albumId)).build())
-                .build()
-        }
+        val items = tracks.map { it.toMediaItem() }
         controller.shuffleModeEnabled = shuffle
         controller.repeatMode = Player.REPEAT_MODE_OFF
         controller.setMediaItems(items, if (shuffle) items.indices.random() else start, 0L)
