@@ -137,6 +137,7 @@ class MainActivity : ComponentActivity() {
         val item = MediaItem.Builder()
             .setMediaId("podcast:" + episode.guid)
             .setUri(uri)
+            .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build())
             .setMediaMetadata(MediaMetadata.Builder().setTitle(episode.title).setArtist(episode.feed)
                 .setAlbumTitle("Podcast").setArtworkUri(episode.image.takeIf { it.startsWith("http") }?.let(android.net.Uri::parse)).build())
             .build()
