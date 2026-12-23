@@ -115,19 +115,27 @@ suspend fun searchPodcastDirectory(query:String):List<PodcastSearchResult> = wit
 }
 
 object PodcastScheduler {
+ // Background podcast refresh and downloads are deliberately paused while runtime
+ // stability is investigated. Cancel work queued by earlier app versions as well.
  fun ensure(c:Context) {
-  val constraints=Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
-  val periodic=PeriodicWorkRequestBuilder<PodcastRefreshWorker>(12,TimeUnit.HOURS).setConstraints(constraints).build()
-  WorkManager.getInstance(c.applicationContext).enqueueUniquePeriodicWork("podcast_refresh_periodic",ExistingPeriodicWorkPolicy.KEEP,periodic)
+  try {
+   val work=WorkManager.getInstance(c.applicationContext)
+   work.cancelUniqueWork("podcast_refresh_periodic")
+   work.cancelUniqueWork("podcast_refresh_manual")
+   work.cancelUniquePeriodicWork("podcast_refresh_periodic")
+  } catch (_:Exception) { /* Scheduling must never block app startup. */ }
  }
- fun refresh(c:Context) {
-  val request=OneTimeWorkRequestBuilder<PodcastRefreshWorker>().setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
-  WorkManager.getInstance(c.applicationContext).enqueueUniqueWork("podcast_refresh_manual",ExistingWorkPolicy.REPLACE,request)
- }
+ fun refresh(c:Context) = Unit
 }
 
 class PodcastRefreshWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
- override suspend fun doWork():Result=withContext(Dispatchers.IO) {
+ override suspend fun doWork():Result = Result.success()
+ 
+ /*
+  Background refresh/download implementation is retained below for reference during
+  the stability investigation, but doWork exits above and cannot execute it.
+  */
+ private suspend fun legacyWork():Result=withContext(Dispatchers.IO) {
   val store=PodcastStore(applicationContext)
   try {
    val subscribed=store.shows()
