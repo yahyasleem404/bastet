@@ -34,6 +34,7 @@ private data class TabItem(val label: String, val icon: Int)
 
 private val tabs = listOf(
     TabItem("Home", R.drawable.ic_home),
+    TabItem("Tracks", R.drawable.ic_home),
     TabItem("Artists", R.drawable.ic_artists),
     TabItem("Albums", R.drawable.ic_albums),
     TabItem("Favorites", R.drawable.ic_favorite),
@@ -56,6 +57,8 @@ fun BastetApp(
     var recap by rememberSaveable { mutableStateOf(false) }
     var playingOpen by rememberSaveable { mutableStateOf(false) }
     var sort by rememberSaveable { mutableIntStateOf(0) }
+    var trackSort by rememberSaveable { mutableIntStateOf(0) }
+    var trackQuery by rememberSaveable { mutableStateOf("") }
     val artistsState = rememberLazyListState()
     val homeState = rememberLazyListState()
     var query by rememberSaveable { mutableStateOf("") }
@@ -79,7 +82,7 @@ fun BastetApp(
             recap -> recap = false
             albumId != null -> {
                 albumId = null
-                if (tab != 1) bandName = null
+                if (tab != 2) bandName = null
             }
             else -> bandName = null
         }
@@ -112,12 +115,12 @@ fun BastetApp(
                     }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when {
-                            tab == 6 -> PodcastsScreen(onPlayPodcast)
+                            tab == 7 -> PodcastsScreen(onPlayPodcast)
                             !allowed -> Message("Bastet needs access to your music files.", "Allow access", onAllow)
                             library == null -> LoadingShelf()
                             choosing -> FoldersScreen(tracks, folders, onFolders) { choosing = false }
                             recap -> RecapScreen { recap = false }
-                            tab == 5 -> SettingsScreen(name, onName, folders.size, tracks, { choosing = true }) { recap = true }
+                            tab == 6 -> SettingsScreen(name, onName, folders.size, tracks, { choosing = true }) { recap = true }
                             library.isEmpty() -> Message("No music found here.", "Choose folders") { choosing = true }
                             album != null -> AlbumScreen(album, onPlay, collection)
                             band != null -> BandScreen(band, onPlay, collection) { albumId = it }
@@ -126,12 +129,13 @@ fun BastetApp(
                                 query, { query = it }, { bandName = it },
                                 { bandName = it.band; albumId = it.id }, onPlay, { recap = true },
                             )
-                            tab == 2 -> AlbumsScreen(library, albumsState, sort, { sort = it }) {
+                            tab == 1 -> TracksScreen(library.flatMap { it.tracks }, trackQuery, { trackQuery = it }, trackSort, { trackSort = it }, collection, onPlay)
+                            tab == 3 -> AlbumsScreen(library, albumsState, sort, { sort = it }) {
                                 bandName = it.band
                                 albumId = it.id
                             }
-                            tab == 3 -> FavoritesScreen(library, tracks, collection, onPlay) { bandName = it }
-                            tab == 4 -> PlaylistsScreen(tracks, collection, onPlay)
+                            tab == 4 -> FavoritesScreen(library, tracks, collection, onPlay) { bandName = it }
+                            tab == 5 -> PlaylistsScreen(tracks, collection, onPlay)
                             else -> ArtistsScreen(library, artistsState, collection) { bandName = it }
                         }
                     }
