@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun SettingsScreen(
     name: String, onName: (String) -> Unit, chosenFolders: Int, tracks: List<Track>,
+    podcastsEnabled: Boolean, onPodcastsEnabled: (Boolean) -> Unit,
     chooseFolders: () -> Unit, openRecap: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -71,6 +72,20 @@ fun SettingsScreen(
         OutlinedTextField(
             name, onName, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Your name") },
         )
+
+        Text("Features", Modifier.padding(top = 24.dp, bottom = 4.dp), style = serif(22))
+        Row(
+            Modifier.fillMaxWidth()
+                .toggleable(value = podcastsEnabled, role = Role.Switch, onValueChange = onPodcastsEnabled)
+                .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f).padding(end = 14.dp)) {
+                Text("Podcasts")
+                Text("Show or hide Podcasts. Your shows and downloads are kept when disabled.", color = Mist, fontSize = 12.sp)
+            }
+            Switch(checked = podcastsEnabled, onCheckedChange = null)
+        }
 
         Text("Theme", Modifier.padding(top = 24.dp, bottom = 4.dp), style = serif(22))
         Skins.forEach { skin ->
