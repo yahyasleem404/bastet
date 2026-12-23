@@ -149,8 +149,7 @@ fun PodcastsScreen(onPlay:(PodcastEpisode)->Unit) {
    }
   } else {
    Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
-    Text("AUTO-DOWNLOAD",color=Mist,fontSize=10.sp,letterSpacing=1.sp,modifier=Modifier.weight(1f))
-    Text(auto.size.toString()+"/"+shows.size.toString()+" enabled",color=Ice,fontSize=10.sp)
+    Text("PODCAST DOWNLOADS PAUSED",color=Mist,fontSize=10.sp,letterSpacing=.7.sp)
    }
    if(!ready) {
     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){PodcastBusy("Loading your library…")}
@@ -174,10 +173,7 @@ fun PodcastsScreen(onPlay:(PodcastEpisode)->Unit) {
          Text(show.title,style=serif(16),color=Snow,maxLines=1,overflow=TextOverflow.Ellipsis)
          Text(show.author.ifBlank{"Podcast"},color=Mist,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
         }
-        Switch(checked=show.feed in auto,onCheckedChange={enabled->scope.launch {
-         try { withContext(Dispatchers.IO){store.autoDownload(show.feed,enabled)};reload();if(enabled)PodcastScheduler.refresh(context) }
-         catch(e:Exception){error=e.message?: "Could not update downloads"}
-        }},modifier=Modifier.height(32.dp))
+        Text("Streaming only",color=Mist,fontSize=9.sp)
        }
        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
         Text(showEpisodes.size.toString()+" episodes · "+showEpisodes.count{it.localPath!=null}+" saved",
