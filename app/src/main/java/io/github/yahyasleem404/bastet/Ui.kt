@@ -43,7 +43,6 @@ private val tabs = listOf(
 )
 
 private val defaultNavigationOrder = tabs.map { it.id }
-private val defaultVisibleNavigationTabs = tabs.map { it.id }.toSet()
 
 @Composable
 fun BastetApp(
@@ -143,12 +142,17 @@ fun BastetApp(
                     }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when {
+                            settingsOpen -> SettingsScreen(
+                                name, onName, folders.size, tracks, podcastsEnabled, onPodcastsEnabled,
+                                orderedTabs.map { it.id }, visibleNavigationTabs, onNavigationChange,
+                                { choosing = true },
+                            ) { recap = true }
                             tab == "podcasts" && podcastsEnabled -> PodcastsScreen(onPlayPodcast)
                             !allowed -> Message("Bastet needs access to your music files.", "Allow access", onAllow)
                             library == null -> LoadingShelf()
                             choosing -> FoldersScreen(tracks, folders, onFolders) { choosing = false }
                             recap -> RecapScreen { recap = false }
-                            settingsOpen -> SettingsScreen(
+                            library.isEmpty() -> Message("No music found here.", "Choose folders") { choosing = true }
                                 name, onName, folders.size, tracks, podcastsEnabled, onPodcastsEnabled,
                                 orderedTabs.map { it.id }, visibleNavigationTabs, onNavigationChange,
                                 { choosing = true },
