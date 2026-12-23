@@ -1,6 +1,8 @@
 package io.github.yahyasleem404.bastet
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -63,7 +65,7 @@ fun TracksScreen(
                     },
                 )
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
                     trackSortLabels.forEachIndexed { index, label ->
