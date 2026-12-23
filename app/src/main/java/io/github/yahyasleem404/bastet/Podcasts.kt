@@ -115,7 +115,6 @@ object PodcastScheduler {
    val work=WorkManager.getInstance(c.applicationContext)
    work.cancelUniqueWork("podcast_refresh_periodic")
    work.cancelUniqueWork("podcast_refresh_manual")
-   work.cancelUniquePeriodicWork("podcast_refresh_periodic")
   } catch (_:Exception) { /* Scheduling must never block app startup. */ }
  }
  fun refresh(c:Context) = Unit
