@@ -185,11 +185,11 @@ fun BastetApp(
                         shadowElevation = 14.dp,
                         border = androidx.compose.foundation.BorderStroke(1.dp, Ice.copy(alpha = .22f)),
                     ) {
-                        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                             availableTabs.forEach { item ->
                                 val selected = tab == item.id
                                 Column(
-                                    Modifier.width(46.dp).clip(RoundedCornerShape(16.dp))
+                                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
                                         .background(if (selected) Ice.copy(alpha = .13f) else Color.Transparent)
                                         .clickable {
                                             if (settingsOpen) settingsOpen = false
