@@ -34,7 +34,7 @@ private data class TabItem(val label: String, val icon: Int)
 
 private val tabs = listOf(
     TabItem("Home", R.drawable.ic_home),
-    TabItem("Tracks", R.drawable.ic_home),
+    TabItem("Tracks", R.drawable.ic_tracks),
     TabItem("Artists", R.drawable.ic_artists),
     TabItem("Albums", R.drawable.ic_albums),
     TabItem("Favorites", R.drawable.ic_favorite),
