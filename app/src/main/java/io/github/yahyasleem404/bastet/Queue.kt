@@ -77,10 +77,30 @@ fun QueueScreen(player: Player, close: () -> Unit) {
         player.addListener(listener)
         onDispose { player.removeListener(listener) }
     }
+    // Read an immutable snapshot keyed by the listener revision. Reading Player
+    // properties directly during composition does not make Compose observe changes.
     val revision = queueVersion.intValue
-    val currentIndex = player.currentMediaItemIndex
-    val count = player.mediaItemCount
-    val canChangeQueue = player.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)
+    val queueItems = remember(player, revision) {
+        (0 until player.mediaItemCount).map(player::getMediaItemAt)
+    }
+    val currentIndex = remember(player, revision) { player.currentMediaItemIndex }
+    val count = queueItems.size
+    val canChangeQueue = remember(player, revision) {
+        player.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)
+    }
+    var editError by remember(player) { mutableStateOf<String?>(null) }
+    fun moveQueueItem(from: Int, to: Int) {
+        if (!player.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)) {
+            editError = "Queue editing is not permitted by the playback session."
+            return
+        }
+        if (from <= player.currentMediaItemIndex || to <= player.currentMediaItemIndex ||
+            from !in 0 until player.mediaItemCount || to !in 0 until player.mediaItemCount
+        ) return
+        runCatching { player.moveMediaItem(from, to) }
+            .onSuccess { editError = null }
+            .onFailure { editError = it.message ?: "Could not reorder this song." }
+    }
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
@@ -100,19 +120,21 @@ fun QueueScreen(player: Player, close: () -> Unit) {
         }
         Text(
             if (!canChangeQueue) "Queue editing unavailable: player command not granted"
-            else if (count == 0) "Nothing queued" else "${count - currentIndex - 1} upcoming",
+            else if (count == 0) "Nothing queued" else "${(count - currentIndex - 1).coerceAtLeast(0)} upcoming",
             Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
             color = if (canChangeQueue) Mist else MaterialTheme.colorScheme.error,
             fontSize = 12.sp,
         )
+        editError?.let {
+            Text(it, Modifier.padding(horizontal = 24.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+        }
         if (count == 0) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("Play some music to start a queue.", color = Mist)
             }
         } else {
             LazyColumn(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
-                itemsIndexed((0 until count).toList(), key = { _, index -> player.getMediaItemAt(index).mediaId + "#$index" }) { _, index ->
-                    val item = player.getMediaItemAt(index)
+                itemsIndexed(queueItems, key = { index, item -> item.mediaId + "#$index" }) { index, item ->
                     val metadata = item.mediaMetadata
                     val isCurrent = index == player.currentMediaItemIndex
                     val albumId = metadata.artworkUri?.lastPathSegment?.toLongOrNull()
@@ -136,15 +158,13 @@ fun QueueScreen(player: Player, close: () -> Unit) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 IconButton(
                                     onClick = {
-                                        val active = player.currentMediaItemIndex
-                                        if (index > active + 1) player.moveMediaItem(index, index - 1)
+                                        moveQueueItem(index, index - 1)
                                     },
                                     enabled = canChangeQueue && index > currentIndex + 1,
                                 ) { Text("↑", color = Snow, fontSize = 20.sp) }
                                 IconButton(
                                     onClick = {
-                                        val active = player.currentMediaItemIndex
-                                        if (index < player.mediaItemCount - 1 && index > active) player.moveMediaItem(index, index + 1)
+                                        moveQueueItem(index, index + 1)
                                     },
                                     enabled = canChangeQueue && index < count - 1,
                                 ) { Text("↓", color = Snow, fontSize = 20.sp) }
