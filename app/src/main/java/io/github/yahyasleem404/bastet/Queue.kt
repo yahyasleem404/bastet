@@ -1,0 +1,140 @@
+package io.github.yahyasleem404.bastet
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+
+fun Track.toMediaItem(): MediaItem = MediaItem.Builder()
+    .setMediaId(id.toString())
+    .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build())
+    .setMediaMetadata(
+        MediaMetadata.Builder().setTitle(title).setArtist(artist).setAlbumTitle(album)
+            .setAlbumArtist(band).setArtworkUri(albumArt(albumId)).build()
+    )
+    .build()
+
+fun addTrackToQueue(player: Player?, track: Track) {
+    if (player == null) return
+    val item = track.toMediaItem()
+    if (player.currentMediaItem?.mediaId?.startsWith("podcast:") == true ||
+        player.mediaItemCount == 0 || player.playbackState == Player.STATE_ENDED
+    ) {
+        player.setMediaItem(item)
+        player.prepare()
+        player.play()
+    } else {
+        player.addMediaItem(item)
+    }
+}
+
+fun playTrackNext(player: Player?, track: Track) {
+    if (player == null) return
+    val item = track.toMediaItem()
+    if (player.currentMediaItem?.mediaId?.startsWith("podcast:") == true ||
+        player.mediaItemCount == 0 || player.playbackState == Player.STATE_ENDED
+    ) {
+        player.setMediaItem(item)
+        player.prepare()
+        player.play()
+    } else {
+        val insertAt = (player.currentMediaItemIndex + 1).coerceIn(0, player.mediaItemCount)
+        player.addMediaItem(insertAt, item)
+    }
+}
+
+@Composable
+fun TrackQueueActions(track: Track, player: Player?) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Text("⋮", color = Mist, fontSize = 22.sp)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(text = { Text("Play next") }, onClick = { playTrackNext(player, track); expanded = false })
+            DropdownMenuItem(text = { Text("Add to queue") }, onClick = { addTrackToQueue(player, track); expanded = false })
+        }
+    }
+}
+
+@Composable
+fun QueueScreen(player: Player, close: () -> Unit) {
+    val queueVersion = remember(player) { mutableIntStateOf(0) }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) { queueVersion.intValue++ }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    val currentIndex = player.currentMediaItemIndex
+    val count = player.mediaItemCount
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            TextButton(onClick = close) { Text("Back") }
+            Text("Queue", style = serif(25), color = Snow)
+            TextButton(
+                onClick = {
+                    if (player.mediaItemCount > 0 && player.currentMediaItemIndex >= 0) {
+                        player.removeMediaItems(player.currentMediaItemIndex + 1, player.mediaItemCount)
+                    }
+                },
+                enabled = count > currentIndex + 1,
+            ) { Text("Clear upcoming") }
+        }
+        Text(
+            if (count == 0) "Nothing queued" else "${count - currentIndex - 1} upcoming",
+            Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+            color = Mist, fontSize = 12.sp,
+        )
+        if (count == 0) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("Play some music to start a queue.", color = Mist)
+            }
+        } else {
+            LazyColumn(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
+                itemsIndexed((0 until count).toList(), key = { _, index -> player.getMediaItemAt(index).mediaId + "#$index" }) { _, index ->
+                    val item = player.getMediaItemAt(index)
+                    val metadata = item.mediaMetadata
+                    val isCurrent = index == player.currentMediaItemIndex
+                    val albumId = metadata.artworkUri?.lastPathSegment?.toLongOrNull()
+                    Row(
+                        Modifier.fillMaxWidth().clickable { player.seekTo(index, 0L); player.play() }
+                            .padding(vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (albumId != null) Cover(albumId, Modifier.size(46.dp), requestedSize = 160)
+                        else Spacer(Modifier.size(46.dp))
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Text(metadata.title?.toString().orEmpty().ifBlank { "Unknown track" }, color = if (isCurrent) Ice else Snow, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(metadata.artist?.toString().orEmpty(), color = Mist, fontSize = 11.sp, maxLines = 1)
+                            if (isCurrent) Text("NOW PLAYING", color = Ice, fontSize = 9.sp, letterSpacing = 1.sp)
+                        }
+                        if (!isCurrent && index > currentIndex) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                TextButton(onClick = { player.moveMediaItem(index, index - 1) }, enabled = index > currentIndex + 1, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("↑") }
+                                TextButton(onClick = { player.moveMediaItem(index, index + 1) }, enabled = index < player.mediaItemCount - 1, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("↓") }
+                            }
+                            TextButton(onClick = { player.removeMediaItem(index) }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Remove") }
+                        }
+                    }
+                    HorizontalDivider(color = Line)
+                }
+            }
+        }
+    }
+}
