@@ -47,6 +47,7 @@ fun BastetApp(
     library: List<Band>?, tracks: List<Track>, folders: Set<String>, allowed: Boolean, player: Player?,
     onFolders: (Set<String>) -> Unit, onAllow: () -> Unit, onPlay: (List<Track>, Int, Boolean) -> Unit,
     openPlayer: Boolean, onPlayerOpened: () -> Unit, name: String, onName: (String) -> Unit,
+    podcastsEnabled: Boolean, onPodcastsEnabled: (Boolean) -> Unit,
     onPlayPodcast: (PodcastEpisode) -> Unit,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -67,6 +68,10 @@ fun BastetApp(
 
     val band = library?.find { it.name == bandName }
     val album = band?.albums?.find { it.id == albumId }
+
+    LaunchedEffect(podcastsEnabled) {
+        if (!podcastsEnabled && tab == 6) tab = 0
+    }
 
     LaunchedEffect(openPlayer) {
         if (openPlayer) {
@@ -121,12 +126,15 @@ fun BastetApp(
                     }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when {
-                            tab == 6 -> PodcastsScreen(onPlayPodcast)
+                            tab == 6 && podcastsEnabled -> PodcastsScreen(onPlayPodcast)
                             !allowed -> Message("Bastet needs access to your music files.", "Allow access", onAllow)
                             library == null -> LoadingShelf()
                             choosing -> FoldersScreen(tracks, folders, onFolders) { choosing = false }
                             recap -> RecapScreen { recap = false }
-                            settingsOpen -> SettingsScreen(name, onName, folders.size, tracks, { choosing = true }) { recap = true }
+                            settingsOpen -> SettingsScreen(
+                                name, onName, folders.size, tracks, podcastsEnabled, onPodcastsEnabled,
+                                { choosing = true },
+                            ) { recap = true }
                             library.isEmpty() -> Message("No music found here.", "Choose folders") { choosing = true }
                             album != null -> AlbumScreen(album, onPlay, collection)
                             band != null -> BandScreen(band, onPlay, collection) { albumId = it }
