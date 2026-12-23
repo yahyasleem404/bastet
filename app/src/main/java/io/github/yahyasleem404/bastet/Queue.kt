@@ -114,23 +114,42 @@ fun QueueScreen(player: Player, close: () -> Unit) {
                     val isCurrent = index == player.currentMediaItemIndex
                     val albumId = metadata.artworkUri?.lastPathSegment?.toLongOrNull()
                     Row(
-                        Modifier.fillMaxWidth().clickable { player.seekTo(index, 0L); player.play() }
-                            .padding(vertical = 9.dp),
+                        Modifier.fillMaxWidth().padding(vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (albumId != null) Cover(albumId, Modifier.size(46.dp), requestedSize = 160)
-                        else Spacer(Modifier.size(46.dp))
-                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                            Text(metadata.title?.toString().orEmpty().ifBlank { "Unknown track" }, color = if (isCurrent) Ice else Snow, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(metadata.artist?.toString().orEmpty(), color = Mist, fontSize = 11.sp, maxLines = 1)
-                            if (isCurrent) Text("NOW PLAYING", color = Ice, fontSize = 9.sp, letterSpacing = 1.sp)
+                        Row(
+                            Modifier.weight(1f).clickable { player.seekTo(index, 0L); player.play() },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (albumId != null) Cover(albumId, Modifier.size(46.dp), requestedSize = 160)
+                            else Spacer(Modifier.size(46.dp))
+                            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                                Text(metadata.title?.toString().orEmpty().ifBlank { "Unknown track" }, color = if (isCurrent) Ice else Snow, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(metadata.artist?.toString().orEmpty(), color = Mist, fontSize = 11.sp, maxLines = 1)
+                                if (isCurrent) Text("NOW PLAYING", color = Ice, fontSize = 9.sp, letterSpacing = 1.sp)
+                            }
                         }
                         if (!isCurrent && index > currentIndex) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                TextButton(onClick = { player.moveMediaItem(index, index - 1) }, enabled = index > currentIndex + 1, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("↑") }
-                                TextButton(onClick = { player.moveMediaItem(index, index + 1) }, enabled = index < player.mediaItemCount - 1, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("↓") }
+                                IconButton(
+                                    onClick = {
+                                        val active = player.currentMediaItemIndex
+                                        if (index > active + 1) player.moveMediaItem(index, index - 1)
+                                    },
+                                    enabled = index > currentIndex + 1,
+                                ) { Text("↑", color = Snow, fontSize = 20.sp) }
+                                IconButton(
+                                    onClick = {
+                                        val active = player.currentMediaItemIndex
+                                        if (index < player.mediaItemCount - 1 && index > active) player.moveMediaItem(index, index + 1)
+                                    },
+                                    enabled = index < count - 1,
+                                ) { Text("↓", color = Snow, fontSize = 20.sp) }
                             }
-                            TextButton(onClick = { player.removeMediaItem(index) }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Remove") }
+                            TextButton(
+                                onClick = { player.removeMediaItem(index) },
+                                contentPadding = PaddingValues(horizontal = 4.dp),
+                            ) { Text("Remove") }
                         }
                     }
                     HorizontalDivider(color = Line)
