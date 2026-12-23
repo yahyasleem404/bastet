@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.media3.common.Player
 
 private val trackSortLabels = listOf("Title", "Artist", "Album", "Recently added", "Duration")
 
@@ -27,6 +28,7 @@ fun TracksScreen(
     onSort: (Int) -> Unit,
     collection: CollectionStore,
     onPlay: (List<Track>, Int, Boolean) -> Unit,
+    player: Player?,
 ) {
     val visible = remember(tracks, query, sort) {
         val search = query.trim()
@@ -110,6 +112,7 @@ fun TracksScreen(
                             collection.toggleSong(track.id)
                         }
                         PlaylistButton(track.id, collection)
+                        TrackQueueActions(track, player)
                     }
                 }
             }
