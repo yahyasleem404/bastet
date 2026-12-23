@@ -112,12 +112,12 @@ fun BastetApp(
                     }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when {
+                            tab == 6 -> PodcastsScreen(onPlayPodcast)
                             !allowed -> Message("Bastet needs access to your music files.", "Allow access", onAllow)
                             library == null -> LoadingShelf()
                             choosing -> FoldersScreen(tracks, folders, onFolders) { choosing = false }
                             recap -> RecapScreen { recap = false }
                             tab == 5 -> SettingsScreen(name, onName, folders.size, tracks, { choosing = true }) { recap = true }
-                            tab == 6 -> PodcastsScreen(onPlayPodcast)
                             library.isEmpty() -> Message("No music found here.", "Choose folders") { choosing = true }
                             album != null -> AlbumScreen(album, onPlay, collection)
                             band != null -> BandScreen(band, onPlay, collection) { albumId = it }
