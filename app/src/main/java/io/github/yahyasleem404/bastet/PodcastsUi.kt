@@ -221,6 +221,7 @@ fun PodcastsScreen(onPlay:(PodcastEpisode)->Unit) {
      }
     }
    } else if(section=="Downloads") {
+    val showByFeed=shows.associateBy { it.feed }
     val active=episodes.filter { it.guid in downloading }
     val saved=episodes.filter { ep -> ep.localPath?.let { java.io.File(it).exists() }==true }
     if(active.isEmpty()&&saved.isEmpty()) {
@@ -232,11 +233,35 @@ fun PodcastsScreen(onPlay:(PodcastEpisode)->Unit) {
      LazyColumn(contentPadding=PaddingValues(start=16.dp,end=16.dp,bottom=24.dp)) {
       if(active.isNotEmpty()) {
        item { Text("DOWNLOADING · ${active.size}",Modifier.padding(top=5.dp,bottom=4.dp),color=Ice,fontSize=10.sp,letterSpacing=.8.sp) }
-       items(active,key={ "active:${it.guid}" }) { ep -> PodcastEpisodeRow(ep,true,downloadProgress[ep.guid],{onPlay(ep)}) {} }
+       items(active,key={ "active:${it.guid}" }) { ep ->
+        Column {
+         val show=showByFeed[ep.feed]
+         Row(Modifier.fillMaxWidth().padding(top=8.dp),verticalAlignment=Alignment.CenterVertically) {
+          PodcastArtwork(show?.image?.takeIf { it.isNotBlank() } ?: ep.image,Modifier.size(38.dp))
+          Column(Modifier.weight(1f).padding(start=9.dp)) {
+           Text(show?.title ?: ep.feed,color=Ice,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+           Text("DOWNLOADING",color=Mist,fontSize=8.sp,letterSpacing=.7.sp)
+          }
+         }
+         PodcastEpisodeRow(ep,true,downloadProgress[ep.guid],{onPlay(ep)}) {}
+        }
+       }
       }
       if(saved.isNotEmpty()) {
        item { Text(saved.size.toString()+" DOWNLOADED EPISODES",Modifier.padding(top=if(active.isEmpty())5.dp else 14.dp,bottom=4.dp),color=Ice,fontSize=10.sp,letterSpacing=.8.sp) }
-       items(saved,key={ "saved:${it.guid}" }) { ep -> PodcastEpisodeRow(ep,false,null,{onPlay(ep)}) {} }
+       items(saved,key={ "saved:${it.guid}" }) { ep ->
+         Column {
+          val show=showByFeed[ep.feed]
+          Row(Modifier.fillMaxWidth().padding(top=8.dp),verticalAlignment=Alignment.CenterVertically) {
+           PodcastArtwork(show?.image?.takeIf { it.isNotBlank() } ?: ep.image,Modifier.size(38.dp))
+           Column(Modifier.weight(1f).padding(start=9.dp)) {
+            Text(show?.title ?: ep.feed,color=Ice,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+            Text("PODCAST",color=Mist,fontSize=8.sp,letterSpacing=.7.sp)
+           }
+          }
+          PodcastEpisodeRow(ep,false,null,{onPlay(ep)}) {}
+         }
+        }
       }
      }
     }
