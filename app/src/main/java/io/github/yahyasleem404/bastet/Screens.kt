@@ -22,6 +22,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.media3.common.Player
 import kotlinx.coroutines.launch
 
 @Composable
@@ -183,7 +184,7 @@ fun BandScreen(
 }
 
 @Composable
-fun AlbumScreen(album: Album, onPlay: (List<Track>, Int, Boolean) -> Unit, collection: CollectionStore) {
+fun AlbumScreen(album: Album, onPlay: (List<Track>, Int, Boolean) -> Unit, collection: CollectionStore, player: Player?) {
     val tint = rememberTint(album.id)
     Tinted(tint) {
         LazyColumn(
@@ -215,6 +216,7 @@ fun AlbumScreen(album: Album, onPlay: (List<Track>, Int, Boolean) -> Unit, colle
                             collection.toggleSong(track.id)
                         }
                         PlaylistButton(track.id, collection)
+                        TrackQueueActions(track, player)
                     }
                     HorizontalDivider(color = Line)
                 }
