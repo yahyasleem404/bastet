@@ -63,6 +63,7 @@ fun BastetApp(
     var recap by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var playingOpen by rememberSaveable { mutableStateOf(false) }
+    var queueOpen by rememberSaveable { mutableStateOf(false) }
     var sort by rememberSaveable { mutableIntStateOf(0) }
     var trackSort by rememberSaveable { mutableIntStateOf(0) }
     var trackQuery by rememberSaveable { mutableStateOf("") }
@@ -106,6 +107,7 @@ fun BastetApp(
 
     fun back() {
         when {
+            queueOpen -> queueOpen = false
             playingOpen -> playingOpen = false
             choosing -> choosing = false
             recap -> recap = false
@@ -117,7 +119,7 @@ fun BastetApp(
             else -> bandName = null
         }
     }
-    BackHandler(enabled = playingOpen || choosing || recap || settingsOpen || bandName != null || tab != "home") {
+    BackHandler(enabled = queueOpen || playingOpen || choosing || recap || settingsOpen || bandName != null || tab != "home") {
         if (!playingOpen && !choosing && !recap && !settingsOpen && bandName == null) tab = "home" else back()
     }
 
@@ -131,9 +133,12 @@ fun BastetApp(
             Surface(Modifier.fillMaxSize().uiSoundEffects(), color = Night, contentColor = Snow) {
                 Column(Modifier.background(Brush.verticalGradient(listOf(tint.wash, Night))).safeDrawingPadding().animateContentSize()) {
                     if (playingOpen && player != null) {
-                        NowPlaying(
+                        if (queueOpen) {
+                            QueueScreen(player) { queueOpen = false }
+                        } else NowPlaying(
                             player, collection,
                             close = { playingOpen = false },
+                            openQueue = { queueOpen = true },
                             openArtist = {
                                 playingOpen = false
                                 recap = false
@@ -162,7 +167,7 @@ fun BastetApp(
                             choosing -> FoldersScreen(tracks, folders, onFolders) { choosing = false }
                             recap -> RecapScreen { recap = false }
                             library.isEmpty() -> Message("No music found here.", "Choose folders") { choosing = true }
-                            album != null -> AlbumScreen(album, onPlay, collection)
+                            album != null -> AlbumScreen(album, onPlay, collection, player)
                             band != null -> BandScreen(band, onPlay, collection) { albumId = it }
                             tab == "home" -> HomeScreen(
                                 library, name, player?.let { rememberNow(it).trackId }, homeState, collection,
@@ -170,13 +175,13 @@ fun BastetApp(
                                 { bandName = it.band; albumId = it.id }, onPlay, { recap = true },
                                 orderedHomeSections, visibleHomeSections,
                             )
-                            tab == "tracks" -> TracksScreen(library.flatMap { it.tracks }, trackQuery, { trackQuery = it }, trackSort, { trackSort = it }, collection, onPlay)
+                            tab == "tracks" -> TracksScreen(library.flatMap { it.tracks }, trackQuery, { trackQuery = it }, trackSort, { trackSort = it }, collection, onPlay, player)
                             tab == "albums" -> AlbumsScreen(library, albumsState, sort, { sort = it }) {
                                 bandName = it.band
                                 albumId = it.id
                             }
-                            tab == "favorites" -> FavoritesScreen(library, tracks, collection, onPlay) { bandName = it }
-                            tab == "playlists" -> PlaylistsScreen(tracks, collection, onPlay)
+                            tab == "favorites" -> FavoritesScreen(library, tracks, collection, onPlay, { bandName = it }, player)
+                            tab == "playlists" -> PlaylistsScreen(tracks, collection, onPlay, player)
                             tab == "artists" -> ArtistsScreen(library, artistsState, collection) { bandName = it }
                         }
                     }
