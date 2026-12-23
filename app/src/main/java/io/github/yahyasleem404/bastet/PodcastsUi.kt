@@ -98,7 +98,7 @@ fun PodcastsScreen(onPlay:(PodcastEpisode)->Unit) {
           Text(ep.title,color=Snow,maxLines=2,overflow=TextOverflow.Ellipsis,fontSize=13.sp)
           Text(if(ep.localPath!=null)"Downloaded" else ep.published.ifBlank{"Streaming available"},color=if(ep.localPath!=null)Ice else Mist,fontSize=10.sp)
          }
-         Text("▶",color=Ice,Modifier.padding(start=10.dp))
+         Text("▶",color=Ice,modifier=Modifier.padding(start=10.dp))
         }
        }
       }
