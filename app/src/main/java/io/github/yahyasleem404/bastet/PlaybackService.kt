@@ -79,9 +79,19 @@ class PlaybackService : MediaSessionService() {
                 // on Media3's normal default command set.
                 val result = MediaSession.ConnectionResult.AcceptedResultBuilder(mediaSession)
                 if (controller.packageName == packageName) {
+                    // Keep transport controls available even when the controller
+                    // connects before a playlist exists. The player still decides whether
+                    // a particular seek/skip is meaningful for its current timeline.
                     val commands = Player.Commands.Builder()
                         .addAll(mediaSession.player.availableCommands)
                         .add(Player.COMMAND_CHANGE_MEDIA_ITEMS)
+                        .add(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+                        .add(Player.COMMAND_SEEK_TO_DEFAULT_POSITION)
+                        .add(Player.COMMAND_SEEK_TO_MEDIA_ITEM)
+                        .add(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+                        .add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+                        .add(Player.COMMAND_SEEK_TO_NEXT)
+                        .add(Player.COMMAND_SEEK_TO_PREVIOUS)
                         .build()
                     result.setAvailablePlayerCommands(commands)
                 }
