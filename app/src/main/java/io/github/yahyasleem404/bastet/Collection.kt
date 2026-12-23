@@ -150,16 +150,19 @@ class CollectionStore(context: Context) {
     }
 
     private fun persistSongs(next: CollectionData) {
+        ensureMigrationBeforeWrite()
         prefs.edit().putString(KEY_SONGS, JSONArray(next.favoriteSongs).toString()).putBoolean(KEY_SCHEMA, true).apply()
         data = next
     }
 
     private fun persistArtists(next: CollectionData) {
+        ensureMigrationBeforeWrite()
         prefs.edit().putString(KEY_ARTISTS, JSONArray(next.favoriteArtists).toString()).putBoolean(KEY_SCHEMA, true).apply()
         data = next
     }
 
     private fun persistPlaylists(next: CollectionData) {
+        ensureMigrationBeforeWrite()
         prefs.edit().putString(KEY_PLAYLISTS, playlistsJson(next).toString()).putBoolean(KEY_SCHEMA, true).apply()
         data = next
     }
