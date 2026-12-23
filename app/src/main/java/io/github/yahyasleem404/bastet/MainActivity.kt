@@ -99,6 +99,17 @@ class MainActivity : ComponentActivity() {
             val prefs = remember { getSharedPreferences("bastet", MODE_PRIVATE) }
             var name by remember { mutableStateOf(prefs.getString("name", "Yahya")!!) }
             var podcastsEnabled by remember { mutableStateOf(prefs.getBoolean("podcastsEnabled", true)) }
+            val defaultNavigationOrder = listOf("home", "tracks", "artists", "albums", "favorites", "playlists", "podcasts")
+            var navigationOrder by remember {
+                mutableStateOf(
+                    prefs.getString("navigationOrder", defaultNavigationOrder.joinToString(","))!!
+                        .split(",").filter { it.isNotBlank() }
+                )
+            }
+            val defaultVisibleTabs = defaultNavigationOrder.toSet()
+            var visibleNavigationTabs by remember {
+                mutableStateOf(prefs.getStringSet("visibleNavigationTabs", defaultVisibleTabs)!!.toSet())
+            }
             remember {
                 Look.skin = Skins.find { it.id == prefs.getString("skin", null) } ?: GoldenSkin
                 Look.coverColors = prefs.getBoolean("coverColors", true)
@@ -127,6 +138,16 @@ class MainActivity : ComponentActivity() {
                 onPodcastsEnabled = {
                     podcastsEnabled = it
                     prefs.edit().putBoolean("podcastsEnabled", it).apply()
+                },
+                navigationOrder = navigationOrder,
+                visibleNavigationTabs = visibleNavigationTabs,
+                onNavigationChange = { order, visible ->
+                    navigationOrder = order
+                    visibleNavigationTabs = visible
+                    prefs.edit()
+                        .putString("navigationOrder", order.joinToString(","))
+                        .putStringSet("visibleNavigationTabs", visible)
+                        .apply()
                 },
                 onName = {
                     name = it
