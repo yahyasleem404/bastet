@@ -30,7 +30,7 @@ class CollectionStore(context: Context) {
         private set
 
     private fun load(): CollectionData {
-        migrateLegacyIfNeeded()
+        migrateLegacyIfNeeded()?.let { return it }
         return runCatching {
             val notes = JSONObject(prefs.getString(KEY_NOTES, "{}") ?: "{}").let { json ->
                 buildMap {
@@ -59,8 +59,8 @@ class CollectionStore(context: Context) {
      * One-time, non-destructive migration from the original combined JSON value.
      * The legacy value is deliberately retained so older backups and recovery remain possible.
      */
-    private fun migrateLegacyIfNeeded() {
-        if (prefs.getBoolean(KEY_SCHEMA, false)) return
+    private fun migrateLegacyIfNeeded(): CollectionData? {
+        if (prefs.getBoolean(KEY_SCHEMA, false)) return null
         val legacy = prefs.getString(LEGACY_KEY, "{}") ?: "{}"
         val parsed = runCatching { parseCollection(JSONObject(legacy)) }
         val value = parsed.getOrElse { CollectionData() }
@@ -71,8 +71,8 @@ class CollectionStore(context: Context) {
             .putString(KEY_PLAYLISTS, playlistsJson(value).toString())
             .putBoolean(KEY_SCHEMA, true)
         if (parsed.isFailure) editor.putString(KEY_LEGACY_INVALID, legacy)
-        // If commit fails, load still uses the parsed legacy value for this process.
-        if (!editor.commit()) data = value
+        // If commit fails, use the intact legacy value without marking migration complete.
+        return if (editor.commit()) null else value
     }
 
     private fun parseCollection(root: JSONObject): CollectionData {
