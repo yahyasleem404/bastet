@@ -1,5 +1,7 @@
 name: Verify Android build
 on:
+  push:
+    branches: [feature/podcasts]
   pull_request:
     branches: [main]
   workflow_dispatch:
