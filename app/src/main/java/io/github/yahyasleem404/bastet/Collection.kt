@@ -419,6 +419,7 @@ fun PlaylistsScreen(tracks: List<Track>, collection: CollectionStore, onPlay: (L
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var renaming by rememberSaveable { mutableStateOf(false) }
     var renameDraft by rememberSaveable { mutableStateOf("") }
+    var renameError by rememberSaveable { mutableStateOf<String?>(null) }
     val playlist = selected?.let { collection.data.playlists[it]?.mapNotNull { id -> tracks.find { t -> t.id == id } } }
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
         Header("Playlists", "${count(collection.data.playlists.size, "playlist")}")
@@ -450,7 +451,7 @@ fun PlaylistsScreen(tracks: List<Track>, collection: CollectionStore, onPlay: (L
                             val queue = ids.mapNotNull { id -> tracks.find { it.id == id } }
                             if (queue.isNotEmpty()) onPlay(queue, 0, false)
                         }) { Text("Play") }
-                        TextButton(onClick = { selected = name; renameDraft = name; renaming = true }) { Text("Rename") }
+                        TextButton(onClick = { selected = name; renameDraft = name; renameError = null; renaming = true }) { Text("Rename") }
                         TextButton(onClick = { collection.deletePlaylist(name) }) { Text("Delete") }
                     }
                     HorizontalDivider(color = Line)
@@ -460,7 +461,7 @@ fun PlaylistsScreen(tracks: List<Track>, collection: CollectionStore, onPlay: (L
             val name = selected.orEmpty()
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(name, style = serif(22), modifier = Modifier.weight(1f).padding(vertical = 8.dp))
-                TextButton(onClick = { renameDraft = name; renaming = true }) { Text("Rename") }
+                TextButton(onClick = { renameDraft = name; renameError = null; renaming = true }) { Text("Rename") }
             }
             playlist?.let { songs ->
                 if (songs.isNotEmpty()) Button(onClick = { onPlay(songs, 0, false) }, Modifier.fillMaxWidth()) { Text("Play playlist") }
@@ -493,15 +494,31 @@ fun PlaylistsScreen(tracks: List<Track>, collection: CollectionStore, onPlay: (L
             onDismissRequest = { renaming = false },
             title = { Text("Rename playlist") },
             text = {
-                OutlinedTextField(renameDraft, { renameDraft = it }, singleLine = true, label = { Text("Playlist name") })
+                Column {
+                    OutlinedTextField(
+                        renameDraft,
+                        { renameDraft = it; renameError = null },
+                        singleLine = true,
+                        isError = renameError != null,
+                        label = { Text("Playlist name") },
+                    )
+                    renameError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+                }
             },
             confirmButton = {
                 TextButton(onClick = {
                     val oldName = selected
-                    if (oldName != null && collection.renamePlaylist(oldName, renameDraft)) {
-                        selected = renameDraft.trim().take(40)
+                    val cleaned = renameDraft.trim().take(40)
+                    when {
+                        cleaned.isEmpty() -> renameError = "Enter a playlist name."
+                        oldName != null && cleaned != oldName && cleaned in collection.data.playlists ->
+                            renameError = "A playlist with that name already exists."
+                        oldName != null && collection.renamePlaylist(oldName, cleaned) -> {
+                            selected = cleaned
+                            renaming = false
+                        }
+                        else -> renameError = "The playlist could not be renamed."
                     }
-                    renaming = false
                 }) { Text("Save") }
             },
             dismissButton = { TextButton(onClick = { renaming = false }) { Text("Cancel") } },
