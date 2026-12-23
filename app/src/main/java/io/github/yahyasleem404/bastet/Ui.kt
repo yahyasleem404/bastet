@@ -10,6 +10,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +39,7 @@ private val tabs = listOf(
     TabItem("Favorites", R.drawable.ic_favorite),
     TabItem("Playlists", R.drawable.ic_playlist),
     TabItem("Settings", R.drawable.ic_settings),
+    TabItem("Podcasts", R.drawable.ic_playlist),
 )
 
 @Composable
@@ -44,6 +47,7 @@ fun BastetApp(
     library: List<Band>?, tracks: List<Track>, folders: Set<String>, allowed: Boolean, player: Player?,
     onFolders: (Set<String>) -> Unit, onAllow: () -> Unit, onPlay: (List<Track>, Int, Boolean) -> Unit,
     openPlayer: Boolean, onPlayerOpened: () -> Unit, name: String, onName: (String) -> Unit,
+    onPlayPodcast: (PodcastEpisode) -> Unit,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var bandName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -145,11 +149,11 @@ fun BastetApp(
                         shadowElevation = 14.dp,
                         border = androidx.compose.foundation.BorderStroke(1.dp, Ice.copy(alpha = .22f)),
                     ) {
-                        Row(Modifier.padding(horizontal = 4.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                             tabs.forEachIndexed { index, item ->
                                 val selected = tab == index
                                 Column(
-                                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                                    Modifier.width(49.dp).clip(RoundedCornerShape(16.dp))
                                         .background(if (selected) Ice.copy(alpha = .13f) else Color.Transparent)
                                         .clickable {
                                             tab = index
