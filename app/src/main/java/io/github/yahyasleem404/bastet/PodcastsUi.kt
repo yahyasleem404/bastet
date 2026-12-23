@@ -85,7 +85,7 @@ fun PodcastsScreen(onPlay:(PodcastEpisode)->Unit) {
          Text(show.title,style=serif(18),color=Snow,maxLines=1,overflow=TextOverflow.Ellipsis)
          Text(show.author.ifBlank{"Podcast"},color=Mist,fontSize=11.sp)
         }
-        Switch(checked=show.feed in auto,onCheckedChange={store.autoDownload(show.feed,it);reload()})
+        Switch(checked=show.feed in auto,onCheckedChange={store.autoDownload(show.feed,it);reload();if(it)PodcastScheduler.refresh(context)})
        }
        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
         Text(episodes.count{it.feed==show.feed}.toString()+" episodes · "+episodes.count{it.feed==show.feed&&it.localPath!=null}.toString()+" downloaded",color=Mist,fontSize=10.sp)
