@@ -169,7 +169,7 @@ fun HomeScreen(
     library: List<Band>, name: String, playingId: Long?, state: LazyListState, collection: CollectionStore,
     query: String, onQuery: (String) -> Unit,
     openBand: (String) -> Unit, openAlbum: (Album) -> Unit, onPlay: (List<Track>, Int, Boolean) -> Unit,
-    openRecap: () -> Unit,
+    openRecap: () -> Unit, homeSectionOrder: List<String>, visibleHomeSections: Set<String>,
 ) {
     val context = LocalContext.current
     val skin = Look.skin
@@ -237,66 +237,70 @@ fun HomeScreen(
                 ResultRow(track.title, "Song · ${album.band}") { onPlay(album.tracks, index, false) }
             }
         } else {
-            item { QuoteCard(quote, author) }
-            if (daily != null) item {
-                Row(
-                    Modifier.padding(horizontal = 24.dp).padding(bottom = 14.dp).fillMaxWidth()
-                        .clip(RoundedCornerShape(skin.corner)).background(skin.card)
-                        .clickable { openAlbum(daily) }.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Cover(daily.id, Modifier.width(72.dp))
-                    Column(Modifier.padding(start = 14.dp)) {
-                        Text("Album of the day", color = skin.cardLabel, fontSize = 12.sp)
-                        Text(daily.title, style = serif(20), color = skin.onCard, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(daily.band, color = skin.cardMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-            if (last != null) item {
-                Featured(last.first, last.first.tracks[last.second]) {
-                    if (playingId != lastId) onPlay(last.first.tracks, last.second, false)
-                    else openAlbum(last.first)
-                }
-            }
-            item {
-                SectionTitle(skin.recentLabel)
-                Row(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    for (i in 0 until 3) {
-                        val album = recent.getOrNull(i)
-                        if (album == null) Spacer(Modifier.weight(1f))
-                        else Column(Modifier.weight(1f).clickable { openAlbum(album) }) {
-                            Cover(album.id, Modifier.fillMaxWidth())
-                            Text(album.title, Modifier.padding(top = 6.dp), style = serif(16), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(album.band, color = Mist, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            homeSectionOrder.filter { it in visibleHomeSections }.forEach { section ->
+                when (section) {
+                    "quote" -> item(key = "home_quote") { QuoteCard(quote, author) }
+                    "album_of_day" -> if (daily != null) item(key = "home_album_of_day") {
+                        Row(
+                            Modifier.padding(horizontal = 24.dp).padding(bottom = 14.dp).fillMaxWidth()
+                                .clip(RoundedCornerShape(skin.corner)).background(skin.card)
+                                .clickable { openAlbum(daily) }.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Cover(daily.id, Modifier.width(72.dp))
+                            Column(Modifier.padding(start = 14.dp)) {
+                                Text("Album of the day", color = skin.cardLabel, fontSize = 12.sp)
+                                Text(daily.title, style = serif(20), color = skin.onCard, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(daily.band, color = skin.cardMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
-                }
-            }
-            item {
-                OutlinedButton(onClick = openRecap, Modifier.padding(horizontal = 24.dp).padding(top = 20.dp).fillMaxWidth()) {
-                    Text("Your Bastet Wrapped")
-                }
-            }
-            if (favoriteArtists.isNotEmpty()) item {
-                SectionTitle("Favorite artists")
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    favoriteArtists.forEach { artist ->
-                        Column(
-                            Modifier.width(96.dp).clickable { openBand(artist.name) },
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                    "continue_listening" -> if (last != null) item(key = "home_continue_listening") {
+                        Featured(last.first, last.first.tracks[last.second]) {
+                            if (playingId != lastId) onPlay(last.first.tracks, last.second, false)
+                            else openAlbum(last.first)
+                        }
+                    }
+                    "recently_added" -> item(key = "home_recently_added") {
+                        SectionTitle(skin.recentLabel)
+                        Row(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            for (i in 0 until 3) {
+                                val album = recent.getOrNull(i)
+                                if (album == null) Spacer(Modifier.weight(1f))
+                                else Column(Modifier.weight(1f).clickable { openAlbum(album) }) {
+                                    Cover(album.id, Modifier.fillMaxWidth())
+                                    Text(album.title, Modifier.padding(top = 6.dp), style = serif(16), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(album.band, color = Mist, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                    "wrapped" -> item(key = "home_wrapped") {
+                        OutlinedButton(onClick = openRecap, Modifier.padding(horizontal = 24.dp).padding(top = 20.dp).fillMaxWidth()) {
+                            Text("Your Bastet Wrapped")
+                        }
+                    }
+                    "favorite_artists" -> if (favoriteArtists.isNotEmpty()) item(key = "home_favorite_artists") {
+                        SectionTitle("Favorite artists")
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            Cover(artist.albums.last().id, Modifier.width(76.dp))
-                            Text(
-                                artist.name,
-                                Modifier.padding(top = 6.dp),
-                                style = serif(15),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            favoriteArtists.forEach { artist ->
+                                Column(
+                                    Modifier.width(96.dp).clickable { openBand(artist.name) },
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Cover(artist.albums.last().id, Modifier.width(76.dp))
+                                    Text(
+                                        artist.name,
+                                        Modifier.padding(top = 6.dp),
+                                        style = serif(15),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
