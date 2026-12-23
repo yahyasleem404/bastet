@@ -54,7 +54,7 @@ fun BastetApp(
     onNavigationChange: (List<String>, Set<String>) -> Unit,
     onPlayPodcast: (PodcastEpisode) -> Unit,
 ) {
-    var tab by rememberSaveable("selected_navigation_destination") { mutableStateOf("home") }
+    var tab by rememberSaveable(key = "selected_navigation_destination") { mutableStateOf("home") }
     var bandName by rememberSaveable { mutableStateOf<String?>(null) }
     var albumId by rememberSaveable { mutableStateOf<Long?>(null) }
     var choosing by rememberSaveable { mutableStateOf(false) }
