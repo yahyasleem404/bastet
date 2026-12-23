@@ -15,6 +15,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.media3.common.Player
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -346,7 +347,7 @@ fun PlaylistButton(trackId: Long, collection: CollectionStore) {
 @Composable
 fun FavoritesScreen(
     library: List<Band>, allTracks: List<Track>, collection: CollectionStore,
-    onPlay: (List<Track>, Int, Boolean) -> Unit, openArtist: (String) -> Unit,
+    onPlay: (List<Track>, Int, Boolean) -> Unit, openArtist: (String) -> Unit, player: Player?,
 ) {
     var showingArtists by rememberSaveable { mutableStateOf(false) }
     val favoriteTracks = remember(allTracks, collection.data.favoriteSongs) {
@@ -403,6 +404,7 @@ fun FavoritesScreen(
                             collection.setNote("song:${track.id}", it)
                         }
                         PlaylistButton(track.id, collection)
+                        TrackQueueActions(track, player)
                         HorizontalDivider(color = Line)
                     }
                 }
@@ -413,7 +415,7 @@ fun FavoritesScreen(
 }
 
 @Composable
-fun PlaylistsScreen(tracks: List<Track>, collection: CollectionStore, onPlay: (List<Track>, Int, Boolean) -> Unit) {
+fun PlaylistsScreen(tracks: List<Track>, collection: CollectionStore, onPlay: (List<Track>, Int, Boolean) -> Unit, player: Player?) {
     var creating by rememberSaveable { mutableStateOf(false) }
     var draft by rememberSaveable { mutableStateOf("") }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
@@ -489,6 +491,7 @@ fun PlaylistsScreen(tracks: List<Track>, collection: CollectionStore, onPlay: (L
                                 Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("${track.artist} · ${track.album}", color = Mist, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
+                            TrackQueueActions(track, player)
                             if (reorderMode) {
                                 Column {
                                     IconButton(
