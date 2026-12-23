@@ -77,6 +77,7 @@ fun QueueScreen(player: Player, close: () -> Unit) {
         player.addListener(listener)
         onDispose { player.removeListener(listener) }
     }
+    val revision = queueVersion.intValue
     val currentIndex = player.currentMediaItemIndex
     val count = player.mediaItemCount
     Column(Modifier.fillMaxSize()) {
@@ -89,9 +90,9 @@ fun QueueScreen(player: Player, close: () -> Unit) {
             Text("Queue", style = serif(25), color = Snow)
             TextButton(
                 onClick = {
-                    if (player.mediaItemCount > 0 && player.currentMediaItemIndex >= 0) {
-                        player.removeMediaItems(player.currentMediaItemIndex + 1, player.mediaItemCount)
-                    }
+                    val activeIndex = player.currentMediaItemIndex
+                    if (activeIndex >= 0) player.removeMediaItems(activeIndex + 1, player.mediaItemCount)
+                    else player.clearMediaItems()
                 },
                 enabled = count > currentIndex + 1,
             ) { Text("Clear upcoming") }
