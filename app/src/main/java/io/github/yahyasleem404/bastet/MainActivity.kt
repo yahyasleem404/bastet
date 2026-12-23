@@ -4,8 +4,12 @@ import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -28,6 +32,41 @@ class MainActivity : ComponentActivity() {
     private var resumes by mutableIntStateOf(0)
     private var openPlayer by mutableStateOf(false)
     private var pendingPodcast: PodcastEpisode? = null
+    private var mediaObserver: ContentObserver? = null
+    private val mediaObserverHandler = Handler(Looper.getMainLooper())
+    private var pendingLibraryRefresh: Runnable? = null
+    private var libraryRevision by mutableIntStateOf(0)
+
+    private fun registerMediaObserver() {
+        if (mediaObserver != null || checkSelfPermission(
+                if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+                else Manifest.permission.READ_EXTERNAL_STORAGE
+            ) != PackageManager.PERMISSION_GRANTED
+        ) return
+
+        mediaObserver = object : ContentObserver(mediaObserverHandler) {
+            override fun onChange(selfChange: Boolean) {
+                super.onChange(selfChange)
+                pendingLibraryRefresh?.let(mediaObserverHandler::removeCallbacks)
+                val refresh = Runnable { libraryRevision++ }
+                pendingLibraryRefresh = refresh
+                mediaObserverHandler.postDelayed(refresh, 750L)
+            }
+        }.also { observer ->
+            contentResolver.registerContentObserver(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                true,
+                observer,
+            )
+        }
+    }
+
+    private fun unregisterMediaObserver() {
+        pendingLibraryRefresh?.let(mediaObserverHandler::removeCallbacks)
+        pendingLibraryRefresh = null
+        mediaObserver?.let(contentResolver::unregisterContentObserver)
+        mediaObserver = null
+    }
 
     companion object {
         const val OPEN_PLAYER = "open_player"
@@ -74,8 +113,12 @@ class MainActivity : ComponentActivity() {
             var folders by remember { mutableStateOf(prefs.getStringSet("folders", emptySet())!!.toSet()) }
             val library = remember(tracks, folders) { tracks?.let { buildLibrary(it, folders) } }
             LaunchedEffect(Unit) { if (!allowed) ask.launch(wanted) }
-            LaunchedEffect(allowed, resumes) {
-                if (allowed) tracks = withContext(Dispatchers.IO) { loadTracks(applicationContext) }
+            LaunchedEffect(allowed, libraryRevision) {
+                if (allowed) {
+                    tracks = withContext(Dispatchers.IO) { loadTracks(applicationContext) }
+                } else {
+                    tracks = null
+                }
             }
             BastetApp(
                 library, tracks.orEmpty(), folders, allowed, player,
@@ -113,10 +156,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        resumes++
+        registerMediaObserver()
     }
 
     override fun onStop() {
+        unregisterMediaObserver()
         future?.let { MediaController.releaseFuture(it) }
         player = null
         super.onStop()
