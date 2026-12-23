@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        PodcastScheduler.ensure(applicationContext)
+        try { PodcastScheduler.ensure(applicationContext) } catch (_: Exception) { /* Podcast scheduling must never block app startup. */ }
         if (savedInstanceState == null) openPlayer = intent.getBooleanExtra(OPEN_PLAYER, false)
         val dark = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = dark, navigationBarStyle = dark)
