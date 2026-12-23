@@ -153,6 +153,57 @@ fun PodcastsScreen(onPlay:(PodcastEpisode)->Unit) {
    }
    if(!ready) {
     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){PodcastBusy("Loading your library…")}
+   } else if(selected!=null) {
+    val show=shows.firstOrNull{it.feed==selected}
+    if(show==null) {
+     selected=null
+    } else {
+     val showEpisodes=episodes.filter{it.feed==show.feed}
+     val isLoading=show.feed in loadingFeeds
+     Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
+      TextButton(onClick={selected=null},contentPadding=PaddingValues(horizontal=4.dp)) { Text("‹  All shows",color=Ice) }
+      Spacer(Modifier.weight(1f))
+      TextButton(enabled=!isLoading,onClick={
+       scope.launch {
+        try { fetchFeed(show.feed) }
+        catch(e:Exception){error=e.message?: "Could not fetch episode list"}
+       }
+      }) { Text(if(isLoading)"Fetching…" else "Refresh episodes") }
+     }
+     Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
+      PodcastArtwork(show.image,Modifier.size(68.dp))
+      Column(Modifier.weight(1f).padding(start=12.dp)) {
+       Text(show.title,style=serif(20),color=Snow,maxLines=2,overflow=TextOverflow.Ellipsis)
+       Text(show.author.ifBlank{"Podcast"},color=Mist,fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+       Text(showEpisodes.size.toString()+" episodes",color=Ice,fontSize=10.sp)
+      }
+     }
+     if(show.description.isNotBlank()) {
+      Text(show.description,Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=6.dp),
+       color=Mist,fontSize=11.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
+     }
+     HorizontalDivider(Modifier.padding(horizontal=16.dp,vertical=6.dp),color=Line)
+     when {
+      isLoading && showEpisodes.isEmpty() -> PodcastBusy("Fetching episode list…")
+      showEpisodes.isEmpty() -> Column(Modifier.fillMaxWidth().padding(20.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+       Text("No episodes loaded yet.",color=Mist,fontSize=12.sp)
+       TextButton(onClick={scope.launch { try{fetchFeed(show.feed)}catch(e:Exception){error=e.message?: "Fetch failed"} }}) { Text("Fetch episodes") }
+      }
+      else -> LazyColumn(contentPadding=PaddingValues(start=16.dp,end=16.dp,bottom=24.dp)) {
+       items(showEpisodes,key={it.guid}) { ep ->
+        Row(Modifier.fillMaxWidth().clickable { onPlay(ep) }.padding(vertical=11.dp),verticalAlignment=Alignment.CenterVertically) {
+         Column(Modifier.weight(1f)) {
+          Text(ep.title,color=Snow,maxLines=2,overflow=TextOverflow.Ellipsis,fontSize=13.sp)
+          Text(if(ep.localPath!=null)"Downloaded" else ep.published.ifBlank{"Tap to stream"},
+           color=if(ep.localPath!=null)Ice else Mist,fontSize=9.sp)
+         }
+         Text("▶",color=Ice,fontSize=15.sp,modifier=Modifier.padding(start=10.dp))
+        }
+        HorizontalDivider(color=Line.copy(alpha=.4f))
+       }
+      }
+     }
+    }
    } else if(shows.isEmpty()) {
     Column(Modifier.fillMaxSize().padding(28.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
      Text("Your listening shelf is waiting.",style=serif(21),color=Snow)
@@ -160,50 +211,21 @@ fun PodcastsScreen(onPlay:(PodcastEpisode)->Unit) {
      Button(onClick={discover=true},Modifier.padding(top=14.dp)) { Text("Discover podcasts") }
     }
    } else {
-    LazyColumn(contentPadding=PaddingValues(bottom=20.dp)) {
+    LazyColumn(contentPadding=PaddingValues(start=12.dp,end=12.dp,bottom=20.dp)) {
      items(shows,key={it.feed}) { show ->
-      val isSelected=selected==show.feed
-      val showEpisodes=episodes.filter{it.feed==show.feed}
-      val isLoading=show.feed in loadingFeeds
-      Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp)
-       .background(Slate.copy(alpha=.34f),RoundedCornerShape(13.dp)).padding(horizontal=10.dp,vertical=9.dp)) {
+      val showEpisodes=episodes.count{it.feed==show.feed}
+      Column(Modifier.fillMaxWidth().padding(vertical=5.dp)
+       .background(Slate.copy(alpha=.34f),RoundedCornerShape(13.dp))
+       .clickable { selected=show.feed }
+       .padding(horizontal=12.dp,vertical=12.dp)) {
        Row(verticalAlignment=Alignment.CenterVertically) {
-        PodcastArtwork(show.image,Modifier.size(46.dp))
-        Column(Modifier.weight(1f).padding(horizontal=9.dp).clickable { selected=if(isSelected)null else show.feed }) {
-         Text(show.title,style=serif(16),color=Snow,maxLines=1,overflow=TextOverflow.Ellipsis)
+        PodcastArtwork(show.image,Modifier.size(58.dp))
+        Column(Modifier.weight(1f).padding(horizontal=11.dp)) {
+         Text(show.title,style=serif(17),color=Snow,maxLines=1,overflow=TextOverflow.Ellipsis)
          Text(show.author.ifBlank{"Podcast"},color=Mist,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+         Text(showEpisodes.toString()+" episodes",color=Ice,fontSize=10.sp)
         }
-        Text("Streaming only",color=Mist,fontSize=9.sp)
-       }
-       Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-        Text(showEpisodes.size.toString()+" episodes · "+showEpisodes.count{it.localPath!=null}+" saved",
-         Modifier.weight(1f),color=Mist,fontSize=10.sp)
-        TextButton(enabled=!isLoading,onClick={
-         if(!isSelected)selected=show.feed
-         scope.launch {
-          try { fetchFeed(show.feed);selected=show.feed }
-          catch(e:Exception){error=e.message?: "Could not fetch episode list"}
-         }
-        },contentPadding=PaddingValues(horizontal=7.dp,vertical=2.dp)) {
-         Text(if(isLoading)"Fetching…" else if(isSelected)"Refresh episodes" else "Episodes",fontSize=11.sp)
-        }
-       }
-       if(isSelected) {
-        if(isLoading) PodcastBusy("Fetching episode list…")
-        else if(showEpisodes.isEmpty()) {
-         Text("No episodes loaded yet.",Modifier.padding(vertical=8.dp),color=Mist,fontSize=11.sp)
-         TextButton(onClick={scope.launch { try{fetchFeed(show.feed)}catch(e:Exception){error=e.message?: "Fetch failed"} }}){Text("Fetch episodes")}
-        } else showEpisodes.take(30).forEach { ep ->
-         HorizontalDivider(color=Line.copy(alpha=.4f))
-         Row(Modifier.fillMaxWidth().clickable { onPlay(ep) }.padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
-          Column(Modifier.weight(1f)) {
-           Text(ep.title,color=Snow,maxLines=2,overflow=TextOverflow.Ellipsis,fontSize=12.sp)
-           Text(if(ep.localPath!=null)"Downloaded" else ep.published.ifBlank{"Tap to stream"},
-            color=if(ep.localPath!=null)Ice else Mist,fontSize=9.sp)
-          }
-          Text("▶",color=Ice,fontSize=15.sp,modifier=Modifier.padding(start=8.dp))
-         }
-        }
+        Text("›",color=Ice,fontSize=27.sp)
        }
       }
      }
