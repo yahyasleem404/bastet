@@ -21,26 +21,29 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 data class PodcastShow(val feed:String,val title:String,val author:String,val image:String,val description:String)
-data class PodcastEpisode(val guid:String,val feed:String,val title:String,val description:String,val audioUrl:String,val image:String,val published:String,val duration:String,val localPath:String?,val playedPosition:Long,val isPlayed:Boolean)
+data class PodcastEpisode(val guid:String,val feed:String,val title:String,val description:String,val audioUrl:String,val image:String,val published:String,val duration:String,val localPath:String?,val playedPosition:Long,val isPlayed:Boolean,val chaptersUrl:String="")
+data class PodcastChapter(val startTime:Long,val title:String,val image:String="",val url:String="")
 data class PodcastSearchResult(val title:String,val author:String,val feed:String,val image:String,val summary:String)
 
-class PodcastStore(context:Context):SQLiteOpenHelper(context.applicationContext,"bastet_podcasts.db",null,1) {
+class PodcastStore(context:Context):SQLiteOpenHelper(context.applicationContext,"bastet_podcasts.db",null,2) {
  override fun onCreate(db:SQLiteDatabase) {
   db.execSQL("CREATE TABLE shows(feed TEXT PRIMARY KEY,title TEXT,author TEXT,image TEXT,description TEXT,autoDownload INTEGER DEFAULT 1)")
-  db.execSQL("CREATE TABLE episodes(guid TEXT PRIMARY KEY,feed TEXT,title TEXT,description TEXT,audioUrl TEXT,image TEXT,published TEXT,duration TEXT,localPath TEXT,playedPosition INTEGER DEFAULT 0,isPlayed INTEGER DEFAULT 0)")
+  db.execSQL("CREATE TABLE episodes(guid TEXT PRIMARY KEY,feed TEXT,title TEXT,description TEXT,audioUrl TEXT,image TEXT,published TEXT,duration TEXT,localPath TEXT,playedPosition INTEGER DEFAULT 0,isPlayed INTEGER DEFAULT 0,chaptersUrl TEXT DEFAULT '')")
  }
- override fun onUpgrade(db:SQLiteDatabase,oldVersion:Int,newVersion:Int)=Unit
+ override fun onUpgrade(db:SQLiteDatabase,oldVersion:Int,newVersion:Int) {
+  if(oldVersion<2) db.execSQL("ALTER TABLE episodes ADD COLUMN chaptersUrl TEXT DEFAULT ''")
+ }
  @Synchronized fun shows():List<PodcastShow> = readableDatabase.rawQuery("SELECT feed,title,author,image,description FROM shows ORDER BY title COLLATE NOCASE",null).use { c->buildList { while(c.moveToNext()) add(PodcastShow(c.getString(0),c.getString(1),c.getString(2),c.getString(3),c.getString(4))) } }
  @Synchronized fun episodes(feed:String?=null):List<PodcastEpisode> {
-  val sql="SELECT guid,feed,title,description,audioUrl,image,published,duration,localPath,playedPosition,isPlayed FROM episodes"+if(feed==null)"" else " WHERE feed=?"
+  val sql="SELECT guid,feed,title,description,audioUrl,image,published,duration,localPath,playedPosition,isPlayed,chaptersUrl FROM episodes"+if(feed==null)"" else " WHERE feed=?"
   return readableDatabase.rawQuery(sql,if(feed==null)null else arrayOf(feed)).use { c->
-   buildList { while(c.moveToNext()) add(PodcastEpisode(c.getString(0),c.getString(1),c.getString(2),c.getString(3),c.getString(4),c.getString(5),c.getString(6),c.getString(7),c.getString(8),c.getLong(9),c.getInt(10)!=0)) }
+   buildList { while(c.moveToNext()) add(PodcastEpisode(c.getString(0),c.getString(1),c.getString(2),c.getString(3),c.getString(4),c.getString(5),c.getString(6),c.getString(7),c.getString(8),c.getLong(9),c.getInt(10)!=0,c.getString(11).orEmpty())) }
   }.sortedWith(compareByDescending<PodcastEpisode> { publishedEpoch(it.published) }.thenByDescending { it.published })
  }
  @Synchronized fun subscribe(s:PodcastShow) { writableDatabase.execSQL("INSERT OR REPLACE INTO shows(feed,title,author,image,description,autoDownload) VALUES(?,?,?,?,?,COALESCE((SELECT autoDownload FROM shows WHERE feed=?),1))",arrayOf(s.feed,s.title,s.author,s.image,s.description,s.feed)) }
  @Synchronized fun autoDownload(feed:String,on:Boolean) { writableDatabase.execSQL("UPDATE shows SET autoDownload=? WHERE feed=?",arrayOf(if(on)1 else 0,feed)) }
  @Synchronized fun autoDownloadFeeds():Set<String> = readableDatabase.rawQuery("SELECT feed FROM shows WHERE autoDownload=1",null).use { c->buildSet { while(c.moveToNext()) add(c.getString(0)) } }
- @Synchronized fun upsert(e:PodcastEpisode) { writableDatabase.execSQL("INSERT OR IGNORE INTO episodes(guid,feed,title,description,audioUrl,image,published,duration) VALUES(?,?,?,?,?,?,?,?)",arrayOf(e.guid,e.feed,e.title,e.description,e.audioUrl,e.image,e.published,e.duration)) }
+ @Synchronized fun upsert(e:PodcastEpisode) { writableDatabase.execSQL("INSERT OR REPLACE INTO episodes(guid,feed,title,description,audioUrl,image,published,duration,chaptersUrl,localPath,playedPosition,isPlayed) VALUES(?,?,?,?,?,?,?,?,?,COALESCE((SELECT localPath FROM episodes WHERE guid=?),NULL),COALESCE((SELECT playedPosition FROM episodes WHERE guid=?),0),COALESCE((SELECT isPlayed FROM episodes WHERE guid=?),0))",arrayOf(e.guid,e.feed,e.title,e.description,e.audioUrl,e.image,e.published,e.duration,e.chaptersUrl,e.guid,e.guid,e.guid)) }
  @Synchronized fun downloaded(guid:String,path:String) { writableDatabase.execSQL("UPDATE episodes SET localPath=? WHERE guid=?",arrayOf(path,guid)) }
 }
 
@@ -127,10 +130,10 @@ fun parsePodcastFeed(feed:String):Pair<PodcastShow,List<PodcastEpisode>> {
  parser.setInput(podcastGet(feed).reader())
  var title="";var author="";var image="";var description=""
  var inEntry=false;var field=""
- var episodeTitle="";var episodeDescription="";var guid="";var audio="";var episodeImage="";var date="";var duration=""
+ var episodeTitle="";var episodeDescription="";var guid="";var audio="";var episodeImage="";var date="";var duration="";var chaptersUrl=""
  val episodes=mutableListOf<PodcastEpisode>()
  fun attr(name:String):String?=(0 until parser.attributeCount).firstOrNull { parser.getAttributeName(it).equals(name,true) }?.let { parser.getAttributeValue(it) }
- fun resetEntry(){episodeTitle="";episodeDescription="";guid="";audio="";episodeImage="";date="";duration=""}
+ fun resetEntry(){episodeTitle="";episodeDescription="";guid="";audio="";episodeImage="";date="";duration="";chaptersUrl=""}
  var event=parser.eventType
  while(event!=XmlPullParser.END_DOCUMENT) {
   when(event) {
@@ -139,6 +142,7 @@ fun parsePodcastFeed(feed:String):Pair<PodcastShow,List<PodcastEpisode>> {
     val local=parser.name.substringAfter(':').lowercase()
     if(local=="item"||local=="entry"){inEntry=true;resetEntry()}
     if(inEntry&&local=="enclosure")audio=attr("url").orEmpty()
+    if(inEntry&&local=="chapters") chaptersUrl=attr("url").orEmpty()
     if(inEntry&&local=="link"&&(attr("rel")=="enclosure"||attr("type")?.startsWith("audio/")==true))audio=attr("href")?:attr("url")?:audio
     if(local=="image"||local=="thumbnail") {
      val imageUrl=attr("href")?:attr("url")
@@ -162,7 +166,7 @@ fun parsePodcastFeed(feed:String):Pair<PodcastShow,List<PodcastEpisode>> {
    XmlPullParser.END_TAG -> {
     val local=parser.name.substringAfter(':').lowercase()
     if(local=="item"||local=="entry") {
-     if(audio.startsWith("http")&&episodeTitle.isNotBlank())episodes+=PodcastEpisode(guid.ifBlank{audio},feed,episodeTitle,episodeDescription,audio,episodeImage.ifBlank{image},date,duration,null,0,false)
+     if(audio.startsWith("http")&&episodeTitle.isNotBlank())episodes+=PodcastEpisode(guid.ifBlank{audio},feed,episodeTitle,episodeDescription,audio,episodeImage.ifBlank{image},date,duration,null,0,false,chaptersUrl)
      inEntry=false
     }
    }
@@ -171,6 +175,21 @@ fun parsePodcastFeed(feed:String):Pair<PodcastShow,List<PodcastEpisode>> {
  }
  if(title.isBlank())title=Uri.parse(feed).host?: "Podcast"
  return PodcastShow(feed,title,author,image,description) to episodes
+}
+
+
+suspend fun fetchPodcastChapters(url:String):List<PodcastChapter> = withContext(Dispatchers.IO) {
+ if(!url.startsWith("https://",true)&&!url.startsWith("http://",true)) return@withContext emptyList()
+ val root=org.json.JSONObject(podcastGet(url))
+ val array=root.optJSONArray("chapters")?:JSONArray()
+ buildList {
+  for(i in 0 until array.length()) {
+   val item=array.optJSONObject(i)?:continue
+   val start=item.optLong("startTime",-1L)
+   val title=item.optString("title").trim()
+   if(start>=0L&&title.isNotBlank()) add(PodcastChapter(start,title,item.optString("img"),item.optString("url")))
+  }
+ }.sortedBy { it.startTime }
 }
 
 suspend fun searchPodcastDirectory(query:String):List<PodcastSearchResult> = withContext(Dispatchers.IO) {
