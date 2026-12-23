@@ -367,7 +367,10 @@ fun FavoritesScreen(
                 items(favoriteTracks, key = { it.id }) { track ->
                     Column {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                            Column(
+                                Modifier.weight(1f).padding(vertical = 8.dp)
+                                    .clickable { onPlay(favoriteTracks, favoriteTracks.indexOf(track), false) },
+                            ) {
                                 Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("${track.band} · ${track.album}", color = Mist, fontSize = 12.sp)
                             }
