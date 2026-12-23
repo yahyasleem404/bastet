@@ -468,7 +468,7 @@ fun PlaylistsScreen(tracks: List<Track>, collection: CollectionStore, onPlay: (L
                     itemsIndexed(songs, key = { _, track -> track.id }) { index, track ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Cover(track.albumId, Modifier.size(52.dp))
-                            Column(Modifier.weight(1f).padding(start = 12.dp, vertical = 8.dp)) {
+                            Column(Modifier.weight(1f).padding(start = 12.dp, top = 8.dp, bottom = 8.dp)) {
                                 Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("${track.artist} · ${track.album}", color = Mist, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
