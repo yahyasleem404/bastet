@@ -127,7 +127,7 @@ fun NowPlaying(
     var dragging by remember { mutableStateOf<Float?>(null) }
     val podcastMetadata = player.currentMediaItem?.mediaMetadata?.extras
     val podcastShowTitle = podcastMetadata?.getString("bastet.podcast.showTitle").orEmpty()
-    val podcastDescription = podcastMetadata?.getString("bastet.podcast.description").orEmpty()
+    val podcastDescription = podcastMetadata?.getString("bastet.podcast.description").orEmpty().let { android.text.Html.fromHtml(it, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim() }
     val podcastImage = podcastMetadata?.getString("bastet.podcast.image").orEmpty()
     val chaptersUrl = podcastMetadata?.getString("bastet.podcast.chaptersUrl").orEmpty()
     var chaptersExpanded by rememberSaveable(chaptersUrl) { mutableStateOf(false) }
@@ -210,6 +210,7 @@ fun NowPlaying(
                     }
                 }
                 if (chapters.isNotEmpty()) {
+                    val activeChapter = chapters.indexOfLast { it.startTime * 1000L <= position }
                     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                         TextButton(onClick = { chaptersExpanded = !chaptersExpanded }, modifier = Modifier.fillMaxWidth()) {
                             Text((if (chaptersExpanded) "⌄  Chapters (" else "›  Chapters (") + chapters.size + ")")
@@ -218,7 +219,7 @@ fun NowPlaying(
                             chapters.forEach { chapter ->
                                 Row(Modifier.fillMaxWidth().clickable { player.seekTo(chapter.startTime * 1000L) }.padding(vertical = 9.dp, horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(String.format(java.util.Locale.US, "%d:%02d", chapter.startTime / 60, chapter.startTime % 60), color = tint.accent, fontSize = 11.sp, modifier = Modifier.width(48.dp))
-                                    Text(chapter.title, Modifier.weight(1f), color = Snow, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                    Text(chapter.title, Modifier.weight(1f), color = if (chapters.indexOf(chapter) == activeChapter) tint.accent else Snow, fontSize = 13.sp, fontWeight = if (chapters.indexOf(chapter) == activeChapter) FontWeight.Bold else FontWeight.Medium)
                                 }
                                 HorizontalDivider(color = tint.accent.copy(alpha = .14f))
                             }
