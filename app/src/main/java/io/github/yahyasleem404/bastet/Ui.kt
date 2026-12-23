@@ -30,17 +30,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 
-private data class TabItem(val label: String, val icon: Int)
+private data class TabItem(val id: String, val label: String, val icon: Int)
 
 private val tabs = listOf(
-    TabItem("Home", R.drawable.ic_home),
-    TabItem("Tracks", R.drawable.ic_tracks),
-    TabItem("Artists", R.drawable.ic_artists),
-    TabItem("Albums", R.drawable.ic_albums),
-    TabItem("Favorites", R.drawable.ic_favorite),
-    TabItem("Playlists", R.drawable.ic_playlist),
-    TabItem("Podcasts", R.drawable.ic_podcast),
+    TabItem("home", "Home", R.drawable.ic_home),
+    TabItem("tracks", "Tracks", R.drawable.ic_tracks),
+    TabItem("artists", "Artists", R.drawable.ic_artists),
+    TabItem("albums", "Albums", R.drawable.ic_albums),
+    TabItem("favorites", "Favorites", R.drawable.ic_favorite),
+    TabItem("playlists", "Playlists", R.drawable.ic_playlist),
+    TabItem("podcasts", "Podcasts", R.drawable.ic_podcast),
 )
+
+private val defaultNavigationOrder = tabs.map { it.id }
+private val defaultVisibleNavigationTabs = tabs.map { it.id }.toSet()
 
 @Composable
 fun BastetApp(
@@ -48,9 +51,11 @@ fun BastetApp(
     onFolders: (Set<String>) -> Unit, onAllow: () -> Unit, onPlay: (List<Track>, Int, Boolean) -> Unit,
     openPlayer: Boolean, onPlayerOpened: () -> Unit, name: String, onName: (String) -> Unit,
     podcastsEnabled: Boolean, onPodcastsEnabled: (Boolean) -> Unit,
+    navigationOrder: List<String>, visibleNavigationTabs: Set<String>,
+    onNavigationChange: (List<String>, Set<String>) -> Unit,
     onPlayPodcast: (PodcastEpisode) -> Unit,
 ) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableStateOf("home") }
     var bandName by rememberSaveable { mutableStateOf<String?>(null) }
     var albumId by rememberSaveable { mutableStateOf<Long?>(null) }
     var choosing by rememberSaveable { mutableStateOf(false) }
@@ -69,8 +74,20 @@ fun BastetApp(
     val band = library?.find { it.name == bandName }
     val album = band?.albums?.find { it.id == albumId }
 
-    LaunchedEffect(podcastsEnabled) {
-        if (!podcastsEnabled && tab == 6) tab = 0
+    val orderedTabs = remember(navigationOrder) {
+        (navigationOrder.filter { id -> tabs.any { it.id == id } } +
+            defaultNavigationOrder.filterNot { it in navigationOrder }).distinct()
+            .mapNotNull { id -> tabs.find { it.id == id } }
+    }
+    val availableTabs = remember(orderedTabs, visibleNavigationTabs, podcastsEnabled) {
+        orderedTabs.filter { item ->
+            (item.id == "home" || item.id in visibleNavigationTabs) &&
+                (item.id != "podcasts" || podcastsEnabled)
+        }
+    }
+
+    LaunchedEffect(podcastsEnabled, visibleNavigationTabs, navigationOrder) {
+        if (tab !in availableTabs.map { it.id }) tab = "home"
     }
 
     LaunchedEffect(openPlayer) {
@@ -88,13 +105,13 @@ fun BastetApp(
             settingsOpen -> settingsOpen = false
             albumId != null -> {
                 albumId = null
-                if (tab != 2) bandName = null
+                if (tab != "artists") bandName = null
             }
             else -> bandName = null
         }
     }
-    BackHandler(enabled = playingOpen || choosing || recap || settingsOpen || bandName != null || tab != 0) {
-        if (!playingOpen && !choosing && !recap && !settingsOpen && bandName == null) tab = 0 else back()
+    BackHandler(enabled = playingOpen || choosing || recap || settingsOpen || bandName != null || tab != "home") {
+        if (!playingOpen && !choosing && !recap && !settingsOpen && bandName == null) tab = "home" else back()
     }
 
     val scheme = darkColorScheme(
@@ -126,31 +143,32 @@ fun BastetApp(
                     }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when {
-                            tab == 6 && podcastsEnabled -> PodcastsScreen(onPlayPodcast)
+                            tab == "podcasts" && podcastsEnabled -> PodcastsScreen(onPlayPodcast)
                             !allowed -> Message("Bastet needs access to your music files.", "Allow access", onAllow)
                             library == null -> LoadingShelf()
                             choosing -> FoldersScreen(tracks, folders, onFolders) { choosing = false }
                             recap -> RecapScreen { recap = false }
                             settingsOpen -> SettingsScreen(
                                 name, onName, folders.size, tracks, podcastsEnabled, onPodcastsEnabled,
+                                orderedTabs.map { it.id }, visibleNavigationTabs, onNavigationChange,
                                 { choosing = true },
                             ) { recap = true }
                             library.isEmpty() -> Message("No music found here.", "Choose folders") { choosing = true }
                             album != null -> AlbumScreen(album, onPlay, collection)
                             band != null -> BandScreen(band, onPlay, collection) { albumId = it }
-                            tab == 0 -> HomeScreen(
+                            tab == "home" -> HomeScreen(
                                 library, name, player?.let { rememberNow(it).trackId }, homeState, collection,
                                 query, { query = it }, { bandName = it },
                                 { bandName = it.band; albumId = it.id }, onPlay, { recap = true },
                             )
-                            tab == 1 -> TracksScreen(library.flatMap { it.tracks }, trackQuery, { trackQuery = it }, trackSort, { trackSort = it }, collection, onPlay)
-                            tab == 3 -> AlbumsScreen(library, albumsState, sort, { sort = it }) {
+                            tab == "tracks" -> TracksScreen(library.flatMap { it.tracks }, trackQuery, { trackQuery = it }, trackSort, { trackSort = it }, collection, onPlay)
+                            tab == "albums" -> AlbumsScreen(library, albumsState, sort, { sort = it }) {
                                 bandName = it.band
                                 albumId = it.id
                             }
-                            tab == 4 -> FavoritesScreen(library, tracks, collection, onPlay) { bandName = it }
-                            tab == 5 -> PlaylistsScreen(tracks, collection, onPlay)
-                            else -> ArtistsScreen(library, artistsState, collection) { bandName = it }
+                            tab == "favorites" -> FavoritesScreen(library, tracks, collection, onPlay) { bandName = it }
+                            tab == "playlists" -> PlaylistsScreen(tracks, collection, onPlay)
+                            tab == "artists" -> ArtistsScreen(library, artistsState, collection) { bandName = it }
                         }
                     }
                     AnimatedVisibility(
@@ -169,15 +187,14 @@ fun BastetApp(
                         border = androidx.compose.foundation.BorderStroke(1.dp, Ice.copy(alpha = .22f)),
                     ) {
                         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            tabs.forEachIndexed { index, item ->
-                                if (item.label != "Podcasts" || podcastsEnabled) {
-                                val selected = tab == index
+                            availableTabs.forEach { item ->
+                                val selected = tab == item.id
                                 Column(
                                     Modifier.width(46.dp).clip(RoundedCornerShape(16.dp))
                                         .background(if (selected) Ice.copy(alpha = .13f) else Color.Transparent)
                                         .clickable {
                                             if (settingsOpen) settingsOpen = false
-                                            tab = index
+                                            tab = item.id
                                             bandName = null
                                             albumId = null
                                             choosing = false
@@ -201,7 +218,6 @@ fun BastetApp(
                                         letterSpacing = .2.sp,
                                         maxLines = 1,
                                     )
-                                }
                                 }
                             }
                         }
