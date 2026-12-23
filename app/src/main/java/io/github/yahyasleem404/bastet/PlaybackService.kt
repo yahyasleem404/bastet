@@ -7,6 +7,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -68,6 +69,21 @@ class PlaybackService : MediaSessionService() {
             .setBitmapLoader(art)
             .setSessionActivity(openPlayer)
             .setCallback(object : MediaSession.Callback {
+            @OptIn(UnstableApi::class)
+            override fun onConnect(
+                mediaSession: MediaSession,
+                controller: MediaSession.ControllerInfo,
+            ): MediaSession.ConnectionResult {
+                // The app's own MediaController needs playlist-editing commands for
+                // queue insertion, removal, and reordering. Keep external controllers
+                // on Media3's normal default command set.
+                val result = MediaSession.ConnectionResult.AcceptedResultBuilder(mediaSession, controller)
+                if (controller.packageName == packageName) {
+                    result.setAvailablePlayerCommands(mediaSession.player.availableCommands)
+                }
+                return result.build()
+            }
+
             override fun onAddMediaItems(
                 mediaSession: MediaSession,
                 controller: MediaSession.ControllerInfo,
