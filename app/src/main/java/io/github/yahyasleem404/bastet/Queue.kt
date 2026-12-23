@@ -80,6 +80,7 @@ fun QueueScreen(player: Player, close: () -> Unit) {
     val revision = queueVersion.intValue
     val currentIndex = player.currentMediaItemIndex
     val count = player.mediaItemCount
+    val canChangeQueue = player.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
@@ -98,9 +99,11 @@ fun QueueScreen(player: Player, close: () -> Unit) {
             ) { Text("Clear upcoming") }
         }
         Text(
-            if (count == 0) "Nothing queued" else "${count - currentIndex - 1} upcoming",
+            if (!canChangeQueue) "Queue editing unavailable: player command not granted"
+            else if (count == 0) "Nothing queued" else "${count - currentIndex - 1} upcoming",
             Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
-            color = Mist, fontSize = 12.sp,
+            color = if (canChangeQueue) Mist else MaterialTheme.colorScheme.error,
+            fontSize = 12.sp,
         )
         if (count == 0) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -136,18 +139,19 @@ fun QueueScreen(player: Player, close: () -> Unit) {
                                         val active = player.currentMediaItemIndex
                                         if (index > active + 1) player.moveMediaItem(index, index - 1)
                                     },
-                                    enabled = index > currentIndex + 1,
+                                    enabled = canChangeQueue && index > currentIndex + 1,
                                 ) { Text("↑", color = Snow, fontSize = 20.sp) }
                                 IconButton(
                                     onClick = {
                                         val active = player.currentMediaItemIndex
                                         if (index < player.mediaItemCount - 1 && index > active) player.moveMediaItem(index, index + 1)
                                     },
-                                    enabled = index < count - 1,
+                                    enabled = canChangeQueue && index < count - 1,
                                 ) { Text("↓", color = Snow, fontSize = 20.sp) }
                             }
                             TextButton(
-                                onClick = { player.removeMediaItem(index) },
+                                onClick = { if (canChangeQueue) player.removeMediaItem(index) },
+                                enabled = canChangeQueue,
                                 contentPadding = PaddingValues(horizontal = 4.dp),
                             ) { Text("Remove") }
                         }
