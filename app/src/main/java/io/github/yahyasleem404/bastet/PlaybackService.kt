@@ -77,7 +77,7 @@ class PlaybackService : MediaSessionService() {
                 // The app's own MediaController needs playlist-editing commands for
                 // queue insertion, removal, and reordering. Keep external controllers
                 // on Media3's normal default command set.
-                val result = MediaSession.ConnectionResult.AcceptedResultBuilder(mediaSession, controller)
+                val result = MediaSession.ConnectionResult.AcceptedResultBuilder(mediaSession)
                 if (controller.packageName == packageName) {
                     result.setAvailablePlayerCommands(mediaSession.player.availableCommands)
                 }
