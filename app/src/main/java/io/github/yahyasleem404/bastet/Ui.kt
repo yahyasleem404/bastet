@@ -39,7 +39,6 @@ private val tabs = listOf(
     TabItem("Albums", R.drawable.ic_albums),
     TabItem("Favorites", R.drawable.ic_favorite),
     TabItem("Playlists", R.drawable.ic_playlist),
-    TabItem("Settings", R.drawable.ic_settings),
     TabItem("Podcasts", R.drawable.ic_podcast),
 )
 
@@ -55,6 +54,7 @@ fun BastetApp(
     var albumId by rememberSaveable { mutableStateOf<Long?>(null) }
     var choosing by rememberSaveable { mutableStateOf(false) }
     var recap by rememberSaveable { mutableStateOf(false) }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var playingOpen by rememberSaveable { mutableStateOf(false) }
     var sort by rememberSaveable { mutableIntStateOf(0) }
     var trackSort by rememberSaveable { mutableIntStateOf(0) }
@@ -80,6 +80,7 @@ fun BastetApp(
             playingOpen -> playingOpen = false
             choosing -> choosing = false
             recap -> recap = false
+            settingsOpen -> settingsOpen = false
             albumId != null -> {
                 albumId = null
                 if (tab != 2) bandName = null
@@ -87,8 +88,8 @@ fun BastetApp(
             else -> bandName = null
         }
     }
-    BackHandler(enabled = playingOpen || choosing || recap || bandName != null || tab != 0) {
-        if (!playingOpen && !choosing && !recap && bandName == null) tab = 0 else back()
+    BackHandler(enabled = playingOpen || choosing || recap || settingsOpen || bandName != null || tab != 0) {
+        if (!playingOpen && !choosing && !recap && !settingsOpen && bandName == null) tab = 0 else back()
     }
 
     val scheme = darkColorScheme(
@@ -113,14 +114,19 @@ fun BastetApp(
                         )
                         return@Column
                     }
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+                        IconButton(onClick = { settingsOpen = !settingsOpen; bandName = null; albumId = null; choosing = false; recap = false }) {
+                            Icon(painter = painterResource(R.drawable.ic_settings), contentDescription = "Settings", tint = if (settingsOpen) Ice else Mist)
+                        }
+                    }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when {
-                            tab == 7 -> PodcastsScreen(onPlayPodcast)
+                            tab == 6 -> PodcastsScreen(onPlayPodcast)
                             !allowed -> Message("Bastet needs access to your music files.", "Allow access", onAllow)
                             library == null -> LoadingShelf()
                             choosing -> FoldersScreen(tracks, folders, onFolders) { choosing = false }
                             recap -> RecapScreen { recap = false }
-                            tab == 6 -> SettingsScreen(name, onName, folders.size, tracks, { choosing = true }) { recap = true }
+                            settingsOpen -> SettingsScreen(name, onName, folders.size, tracks, { choosing = true }) { recap = true }
                             library.isEmpty() -> Message("No music found here.", "Choose folders") { choosing = true }
                             album != null -> AlbumScreen(album, onPlay, collection)
                             band != null -> BandScreen(band, onPlay, collection) { albumId = it }
@@ -161,6 +167,7 @@ fun BastetApp(
                                     Modifier.width(46.dp).clip(RoundedCornerShape(16.dp))
                                         .background(if (selected) Ice.copy(alpha = .13f) else Color.Transparent)
                                         .clickable {
+                                            if (settingsOpen) settingsOpen = false
                                             tab = index
                                             bandName = null
                                             albumId = null
