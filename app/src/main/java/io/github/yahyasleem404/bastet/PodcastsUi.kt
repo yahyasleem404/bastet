@@ -15,7 +15,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
-import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
+import coil.compose.SubcomposeAsyncImageContent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -23,10 +24,12 @@ import kotlinx.coroutines.withContext
 @Composable
 private fun PodcastArtwork(url:String,modifier:Modifier=Modifier) {
  Box(modifier.clip(RoundedCornerShape(10.dp)).background(Slate),contentAlignment=Alignment.Center) {
-  AsyncImage(model=url.takeIf{it.startsWith("https://")||it.startsWith("http://")},
-   contentDescription="Podcast artwork",modifier=Modifier.fillMaxSize(),
-   contentScale=androidx.compose.ui.layout.ContentScale.Crop)
-  if(url.isBlank())Text("◉",color=Ice,fontSize=20.sp)
+  if(url.startsWith("https://")||url.startsWith("http://")) {
+   SubcomposeAsyncImage(model=url,contentDescription="Podcast artwork",
+    modifier=Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop,
+    loading={CircularProgressIndicator(Modifier.size(16.dp),color=Ice,strokeWidth=1.5.dp)},
+    error={Text("◉",color=Ice,fontSize=20.sp)})
+  } else Text("◉",color=Ice,fontSize=20.sp)
  }
 }
 
