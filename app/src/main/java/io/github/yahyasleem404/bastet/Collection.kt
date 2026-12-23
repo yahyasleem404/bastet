@@ -420,6 +420,7 @@ fun PlaylistsScreen(tracks: List<Track>, collection: CollectionStore, onPlay: (L
     var renaming by rememberSaveable { mutableStateOf(false) }
     var renameDraft by rememberSaveable { mutableStateOf("") }
     var renameError by rememberSaveable { mutableStateOf<String?>(null) }
+    var reorderMode by rememberSaveable { mutableStateOf(false) }
     val playlist = selected?.let { collection.data.playlists[it]?.mapNotNull { id -> tracks.find { t -> t.id == id } } }
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
         Header("Playlists", "${count(collection.data.playlists.size, "playlist")}")
@@ -446,13 +447,19 @@ fun PlaylistsScreen(tracks: List<Track>, collection: CollectionStore, onPlay: (L
                             val size = collection.data.playlists[name].orEmpty().size
                             Text("$name · ${count(size, "song")}", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        TextButton(onClick = {
+                        IconButton(onClick = {
                             val ids = collection.data.playlists[name].orEmpty()
                             val queue = ids.mapNotNull { id -> tracks.find { it.id == id } }
                             if (queue.isNotEmpty()) onPlay(queue, 0, false)
-                        }) { Text("Play") }
-                        TextButton(onClick = { selected = name; renameDraft = name; renameError = null; renaming = true }) { Text("Rename") }
-                        TextButton(onClick = { collection.deletePlaylist(name) }) { Text("Delete") }
+                        }) {
+                            Icon(painterResource(R.drawable.ic_play), contentDescription = "Play $name", tint = Ice)
+                        }
+                        IconButton(onClick = { selected = name; renameDraft = name; renameError = null; renaming = true }) {
+                            Icon(painterResource(R.drawable.ic_edit), contentDescription = "Rename $name", tint = Ice)
+                        }
+                        IconButton(onClick = { collection.deletePlaylist(name) }) {
+                            Icon(painterResource(R.drawable.ic_delete), contentDescription = "Delete $name", tint = Mist)
+                        }
                     }
                     HorizontalDivider(color = Line)
                 }
@@ -461,7 +468,16 @@ fun PlaylistsScreen(tracks: List<Track>, collection: CollectionStore, onPlay: (L
             val name = selected.orEmpty()
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(name, style = serif(22), modifier = Modifier.weight(1f).padding(vertical = 8.dp))
-                TextButton(onClick = { renameDraft = name; renameError = null; renaming = true }) { Text("Rename") }
+                IconButton(onClick = { renameDraft = name; renameError = null; renaming = true }) {
+                    Icon(painterResource(R.drawable.ic_edit), contentDescription = "Rename playlist", tint = Ice)
+                }
+                IconButton(onClick = { reorderMode = !reorderMode }) {
+                    Icon(
+                        painterResource(R.drawable.ic_reorder),
+                        contentDescription = if (reorderMode) "Finish reordering" else "Reorder songs",
+                        tint = if (reorderMode) Ice else Mist,
+                    )
+                }
             }
             playlist?.let { songs ->
                 if (songs.isNotEmpty()) Button(onClick = { onPlay(songs, 0, false) }, Modifier.fillMaxWidth()) { Text("Play playlist") }
@@ -473,15 +489,33 @@ fun PlaylistsScreen(tracks: List<Track>, collection: CollectionStore, onPlay: (L
                                 Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("${track.artist} · ${track.album}", color = Mist, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            Column {
-                                IconButton(onClick = { collection.movePlaylistTrack(name, index, index - 1) }, enabled = index > 0) {
-                                    Text("↑", color = if (index > 0) Snow else Mist)
-                                }
-                                IconButton(onClick = { collection.movePlaylistTrack(name, index, index + 1) }, enabled = index < songs.lastIndex) {
-                                    Text("↓", color = if (index < songs.lastIndex) Snow else Mist)
+                            if (reorderMode) {
+                                Column {
+                                    IconButton(
+                                        onClick = { collection.movePlaylistTrack(name, index, index - 1) },
+                                        enabled = index > 0,
+                                    ) {
+                                        Icon(
+                                            painterResource(R.drawable.ic_move_up),
+                                            contentDescription = "Move song up",
+                                            tint = if (index > 0) Snow else Mist,
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { collection.movePlaylistTrack(name, index, index + 1) },
+                                        enabled = index < songs.lastIndex,
+                                    ) {
+                                        Icon(
+                                            painterResource(R.drawable.ic_move_down),
+                                            contentDescription = "Move song down",
+                                            tint = if (index < songs.lastIndex) Snow else Mist,
+                                        )
+                                    }
                                 }
                             }
-                            TextButton(onClick = { collection.removeFromPlaylist(name, track.id) }) { Text("Remove") }
+                            IconButton(onClick = { collection.removeFromPlaylist(name, track.id) }) {
+                                Icon(painterResource(R.drawable.ic_delete), contentDescription = "Remove song", tint = Mist)
+                            }
                         }
                         HorizontalDivider(color = Line)
                     }
