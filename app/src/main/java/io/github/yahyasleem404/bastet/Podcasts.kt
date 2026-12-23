@@ -12,6 +12,8 @@ import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 import java.net.HttpURLConnection
 import java.net.URL
+import java.io.File
+import java.security.MessageDigest
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZonedDateTime
@@ -40,6 +42,40 @@ class PodcastStore(context:Context):SQLiteOpenHelper(context.applicationContext,
  @Synchronized fun autoDownloadFeeds():Set<String> = readableDatabase.rawQuery("SELECT feed FROM shows WHERE autoDownload=1",null).use { c->buildSet { while(c.moveToNext()) add(c.getString(0)) } }
  @Synchronized fun upsert(e:PodcastEpisode) { writableDatabase.execSQL("INSERT OR IGNORE INTO episodes(guid,feed,title,description,audioUrl,image,published,duration) VALUES(?,?,?,?,?,?,?,?)",arrayOf(e.guid,e.feed,e.title,e.description,e.audioUrl,e.image,e.published,e.duration)) }
  @Synchronized fun downloaded(guid:String,path:String) { writableDatabase.execSQL("UPDATE episodes SET localPath=? WHERE guid=?",arrayOf(path,guid)) }
+}
+
+
+/** Downloads only after an explicit user action; no WorkManager/background job is created. */
+suspend fun downloadPodcastEpisode(context:Context, episode:PodcastEpisode):String = withContext(Dispatchers.IO) {
+ require(episode.audioUrl.startsWith("https://",true)||episode.audioUrl.startsWith("http://",true)) { "This episode has no valid audio URL." }
+ val directory=File(context.applicationContext.filesDir,"podcasts").apply { mkdirs() }
+ val digest=MessageDigest.getInstance("SHA-256").digest(episode.guid.toByteArray()).joinToString("") { "%02x".format(it) }
+ val target=File(directory,"$digest.audio")
+ if(target.exists()&&target.length()>0L) {
+  PodcastStore(context).use { it.downloaded(episode.guid,target.absolutePath) }
+  return@withContext target.absolutePath
+ }
+ val temporary=File(directory,"$digest.part")
+ val connection=(URL(episode.audioUrl).openConnection() as HttpURLConnection).apply {
+  connectTimeout=15000;readTimeout=30000;instanceFollowRedirects=true
+  setRequestProperty("User-Agent","Bastet Podcasts/1.0")
+  setRequestProperty("Accept","audio/*, */*")
+ }
+ try {
+  val code=connection.responseCode
+  if(code !in 200..299) throw IllegalStateException("Download failed: server returned HTTP $code")
+  connection.inputStream.use { input -> temporary.outputStream().buffered().use { output -> input.copyTo(output) } }
+  if(!temporary.exists()||temporary.length()==0L) throw IllegalStateException("The downloaded episode is empty.")
+  if(!temporary.renameTo(target)) {
+   temporary.copyTo(target,overwrite=true)
+   temporary.delete()
+  }
+  PodcastStore(context).use { it.downloaded(episode.guid,target.absolutePath) }
+  target.absolutePath
+ } catch(e:Exception) {
+  temporary.delete()
+  throw e
+ } finally { connection.disconnect() }
 }
 
 private fun publishedEpoch(value:String):Long {
