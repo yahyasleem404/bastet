@@ -1,24 +1,17 @@
 package io.github.yahyasleem404.bastet
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.content.Context
-import android.content.pm.ServiceInfo
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.net.Uri
-import android.os.Build
-import androidx.core.app.NotificationCompat
 import androidx.work.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
-import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.concurrent.TimeUnit
 
 data class PodcastShow(val feed:String,val title:String,val author:String,val image:String,val description:String)
 data class PodcastEpisode(val guid:String,val feed:String,val title:String,val description:String,val audioUrl:String,val image:String,val published:String,val duration:String,val localPath:String?,val playedPosition:Long,val isPlayed:Boolean)
@@ -130,42 +123,4 @@ object PodcastScheduler {
 
 class PodcastRefreshWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
  override suspend fun doWork():Result = Result.success()
- 
- /*
-  Background refresh/download implementation is retained below for reference during
-  the stability investigation, but doWork exits above and cannot execute it.
-  */
- private suspend fun legacyWork():Result=withContext(Dispatchers.IO) {
-  val store=PodcastStore(applicationContext)
-  try {
-   val subscribed=store.shows()
-   if(subscribed.isNotEmpty()) {
-    val manager=applicationContext.getSystemService(NotificationManager::class.java)
-    if(Build.VERSION.SDK_INT>=26)manager.createNotificationChannel(NotificationChannel("podcast_downloads","Podcast downloads",NotificationManager.IMPORTANCE_LOW))
-    val notification=NotificationCompat.Builder(applicationContext,"podcast_downloads").setSmallIcon(android.R.drawable.stat_sys_download)
-     .setContentTitle("Bastet Podcasts").setContentText("Checking subscriptions and downloading new episodes")
-     .setOngoing(true).setOnlyAlertOnce(true).build()
-    if(Build.VERSION.SDK_INT>=29)setForeground(ForegroundInfo(7312,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC))else setForeground(ForegroundInfo(7312,notification))
-   }
-   val auto=store.autoDownloadFeeds()
-   for(show in subscribed) {
-    val (_,fresh)=parsePodcastFeed(show.feed)
-    fresh.forEach { store.upsert(it) }
-    if(show.feed in auto)for(ep in fresh.take(3)) {
-     val saved=store.episodes(show.feed).firstOrNull{it.guid==ep.guid}
-     if(saved?.localPath?.let{File(it).exists()}==true)continue
-     try {
-      val segment=Uri.parse(ep.audioUrl).lastPathSegment.orEmpty()
-      val ext=segment.substringAfterLast('.', "mp3").takeIf{it.matches(Regex("[A-Za-z0-9]{2,5}"))}?: "mp3"
-      val dir=File(applicationContext.filesDir,"podcasts").apply{mkdirs()}
-      val target=File(dir,ep.guid.hashCode().toUInt().toString(16)+".$ext")
-      val connection=(URL(ep.audioUrl).openConnection() as HttpURLConnection).apply{connectTimeout=12000;readTimeout=30000;instanceFollowRedirects=true}
-      try{connection.inputStream.use{input->target.outputStream().use{output->input.copyTo(output)}}}finally{connection.disconnect()}
-      store.downloaded(ep.guid,target.absolutePath)
-     }catch(_:Exception){/* Retry on next scheduled refresh. */}
-    }
-   }
-   Result.success()
-  }catch(_:Exception){Result.retry()}finally{store.close()}
- }
 }
