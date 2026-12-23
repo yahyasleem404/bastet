@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity() {
             var tracks by remember { mutableStateOf<List<Track>?>(null) }
             val prefs = remember { getSharedPreferences("bastet", MODE_PRIVATE) }
             var name by remember { mutableStateOf(prefs.getString("name", "Yahya")!!) }
+            var podcastsEnabled by remember { mutableStateOf(prefs.getBoolean("podcastsEnabled", true)) }
             remember {
                 Look.skin = Skins.find { it.id == prefs.getString("skin", null) } ?: GoldenSkin
                 Look.coverColors = prefs.getBoolean("coverColors", true)
@@ -122,6 +123,11 @@ class MainActivity : ComponentActivity() {
             BastetApp(
                 library, tracks.orEmpty(), folders, allowed, player,
                 name = name,
+                podcastsEnabled = podcastsEnabled,
+                onPodcastsEnabled = {
+                    podcastsEnabled = it
+                    prefs.edit().putBoolean("podcastsEnabled", it).apply()
+                },
                 onName = {
                     name = it
                     prefs.edit().putString("name", it).apply()
