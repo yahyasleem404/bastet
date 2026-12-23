@@ -117,7 +117,7 @@ fun MiniPlayer(player: Player, expand: () -> Unit) {
 
 @Composable
 fun NowPlaying(
-    player: Player, collection: CollectionStore, close: () -> Unit, openArtist: (String) -> Unit,
+    player: Player, collection: CollectionStore, close: () -> Unit, openArtist: (String) -> Unit, openQueue: () -> Unit,
 ) {
     val now = rememberNow(player)
     val isPodcast = player.currentMediaItem?.mediaId?.startsWith("podcast:") == true
@@ -155,6 +155,7 @@ fun NowPlaying(
             val equalizer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = close) { Text("Close") }
+                TextButton(onClick = openQueue) { Text("Queue") }
                 SleepButton()
                 TextButton(onClick = {
                     val panel = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
