@@ -79,7 +79,11 @@ class PlaybackService : MediaSessionService() {
                 // on Media3's normal default command set.
                 val result = MediaSession.ConnectionResult.AcceptedResultBuilder(mediaSession)
                 if (controller.packageName == packageName) {
-                    result.setAvailablePlayerCommands(mediaSession.player.availableCommands)
+                    val commands = Player.Commands.Builder()
+                        .addAll(mediaSession.player.availableCommands)
+                        .add(Player.COMMAND_CHANGE_MEDIA_ITEMS)
+                        .build()
+                    result.setAvailablePlayerCommands(commands)
                 }
                 return result.build()
             }
