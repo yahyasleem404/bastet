@@ -39,7 +39,7 @@ private val tabs = listOf(
     TabItem("Favorites", R.drawable.ic_favorite),
     TabItem("Playlists", R.drawable.ic_playlist),
     TabItem("Settings", R.drawable.ic_settings),
-    TabItem("Podcasts", R.drawable.ic_playlist),
+    TabItem("Podcasts", R.drawable.ic_podcast),
 )
 
 @Composable
