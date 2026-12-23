@@ -29,7 +29,6 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     private var future: ListenableFuture<MediaController>? = null
     private var player by mutableStateOf<MediaController?>(null)
-    private var resumes by mutableIntStateOf(0)
     private var openPlayer by mutableStateOf(false)
     private var pendingPodcast: PodcastEpisode? = null
     private var mediaObserver: ContentObserver? = null
