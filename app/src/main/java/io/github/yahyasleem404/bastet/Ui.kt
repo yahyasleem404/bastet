@@ -170,6 +170,7 @@ fun BastetApp(
                     ) {
                         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                             tabs.forEachIndexed { index, item ->
+                                if (item.label != "Podcasts" || podcastsEnabled) {
                                 val selected = tab == index
                                 Column(
                                     Modifier.width(46.dp).clip(RoundedCornerShape(16.dp))
@@ -200,6 +201,7 @@ fun BastetApp(
                                         letterSpacing = .2.sp,
                                         maxLines = 1,
                                     )
+                                }
                                 }
                             }
                         }
