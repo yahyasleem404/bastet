@@ -12,6 +12,11 @@ import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 data class PodcastShow(val feed:String,val title:String,val author:String,val image:String,val description:String)
 data class PodcastEpisode(val guid:String,val feed:String,val title:String,val description:String,val audioUrl:String,val image:String,val published:String,val duration:String,val localPath:String?,val playedPosition:Long,val isPlayed:Boolean)
@@ -25,14 +30,32 @@ class PodcastStore(context:Context):SQLiteOpenHelper(context.applicationContext,
  override fun onUpgrade(db:SQLiteDatabase,oldVersion:Int,newVersion:Int)=Unit
  @Synchronized fun shows():List<PodcastShow> = readableDatabase.rawQuery("SELECT feed,title,author,image,description FROM shows ORDER BY title COLLATE NOCASE",null).use { c->buildList { while(c.moveToNext()) add(PodcastShow(c.getString(0),c.getString(1),c.getString(2),c.getString(3),c.getString(4))) } }
  @Synchronized fun episodes(feed:String?=null):List<PodcastEpisode> {
-  val sql=if(feed==null)"SELECT guid,feed,title,description,audioUrl,image,published,duration,localPath,playedPosition,isPlayed FROM episodes ORDER BY published DESC" else "SELECT guid,feed,title,description,audioUrl,image,published,duration,localPath,playedPosition,isPlayed FROM episodes WHERE feed=? ORDER BY published DESC"
-  return readableDatabase.rawQuery(sql,if(feed==null)null else arrayOf(feed)).use { c->buildList { while(c.moveToNext()) add(PodcastEpisode(c.getString(0),c.getString(1),c.getString(2),c.getString(3),c.getString(4),c.getString(5),c.getString(6),c.getString(7),c.getString(8),c.getLong(9),c.getInt(10)!=0)) } }
+  val sql="SELECT guid,feed,title,description,audioUrl,image,published,duration,localPath,playedPosition,isPlayed FROM episodes"+if(feed==null)"" else " WHERE feed=?"
+  return readableDatabase.rawQuery(sql,if(feed==null)null else arrayOf(feed)).use { c->
+   buildList { while(c.moveToNext()) add(PodcastEpisode(c.getString(0),c.getString(1),c.getString(2),c.getString(3),c.getString(4),c.getString(5),c.getString(6),c.getString(7),c.getString(8),c.getLong(9),c.getInt(10)!=0)) }
+  }.sortedWith(compareByDescending<PodcastEpisode> { publishedEpoch(it.published) }.thenByDescending { it.published })
  }
  @Synchronized fun subscribe(s:PodcastShow) { writableDatabase.execSQL("INSERT OR REPLACE INTO shows(feed,title,author,image,description,autoDownload) VALUES(?,?,?,?,?,COALESCE((SELECT autoDownload FROM shows WHERE feed=?),1))",arrayOf(s.feed,s.title,s.author,s.image,s.description,s.feed)) }
  @Synchronized fun autoDownload(feed:String,on:Boolean) { writableDatabase.execSQL("UPDATE shows SET autoDownload=? WHERE feed=?",arrayOf(if(on)1 else 0,feed)) }
  @Synchronized fun autoDownloadFeeds():Set<String> = readableDatabase.rawQuery("SELECT feed FROM shows WHERE autoDownload=1",null).use { c->buildSet { while(c.moveToNext()) add(c.getString(0)) } }
  @Synchronized fun upsert(e:PodcastEpisode) { writableDatabase.execSQL("INSERT OR IGNORE INTO episodes(guid,feed,title,description,audioUrl,image,published,duration) VALUES(?,?,?,?,?,?,?,?)",arrayOf(e.guid,e.feed,e.title,e.description,e.audioUrl,e.image,e.published,e.duration)) }
  @Synchronized fun downloaded(guid:String,path:String) { writableDatabase.execSQL("UPDATE episodes SET localPath=? WHERE guid=?",arrayOf(path,guid)) }
+}
+
+private fun publishedEpoch(value:String):Long {
+ if(value.isBlank()) return Long.MIN_VALUE
+ val formats=listOf(
+  DateTimeFormatter.RFC_1123_DATE_TIME,
+  DateTimeFormatter.ofPattern("EEE, dd MMM yyyy HH:mm:ss Z",Locale.US),
+  DateTimeFormatter.ofPattern("EEE, dd MMM yyyy HH:mm:ss z",Locale.US)
+ )
+ try { return Instant.parse(value).toEpochMilli() } catch (_:Exception) {}
+ try { return OffsetDateTime.parse(value).toInstant().toEpochMilli() } catch (_:Exception) {}
+ try { return ZonedDateTime.parse(value).toInstant().toEpochMilli() } catch (_:Exception) {}
+ for(format in formats) {
+  try { return ZonedDateTime.parse(value,format).toInstant().toEpochMilli() } catch (_:Exception) {}
+ }
+ return Long.MIN_VALUE
 }
 
 private fun podcastGet(url:String):String {
