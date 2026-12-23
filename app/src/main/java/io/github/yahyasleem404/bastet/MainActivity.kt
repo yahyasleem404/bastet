@@ -110,6 +110,16 @@ class MainActivity : ComponentActivity() {
             var visibleNavigationTabs by remember {
                 mutableStateOf(prefs.getStringSet("visibleNavigationTabs", defaultVisibleTabs)!!.toSet())
             }
+            val defaultHomeSectionOrder = listOf("quote", "album_of_day", "continue_listening", "recently_added", "wrapped", "favorite_artists")
+            var homeSectionOrder by remember {
+                mutableStateOf(
+                    prefs.getString("homeSectionOrder", defaultHomeSectionOrder.joinToString(","))!!
+                        .split(",").filter { it.isNotBlank() }
+                )
+            }
+            var visibleHomeSections by remember {
+                mutableStateOf(prefs.getStringSet("visibleHomeSections", defaultHomeSectionOrder.toSet())!!.toSet())
+            }
             remember {
                 Look.skin = Skins.find { it.id == prefs.getString("skin", null) } ?: GoldenSkin
                 Look.coverColors = prefs.getBoolean("coverColors", true)
@@ -147,6 +157,16 @@ class MainActivity : ComponentActivity() {
                     prefs.edit()
                         .putString("navigationOrder", order.joinToString(","))
                         .putStringSet("visibleNavigationTabs", visible)
+                        .apply()
+                },
+                homeSectionOrder = homeSectionOrder,
+                visibleHomeSections = visibleHomeSections,
+                onHomeSectionsChange = { order, visible ->
+                    homeSectionOrder = order
+                    visibleHomeSections = visible
+                    prefs.edit()
+                        .putString("homeSectionOrder", order.joinToString(","))
+                        .putStringSet("visibleHomeSections", visible)
                         .apply()
                 },
                 onName = {
