@@ -129,8 +129,7 @@ private fun QuoteCard(quote: String, author: String) {
         Column(
             Modifier.background(Brush.verticalGradient(listOf(skin.slate, skin.night))).padding(18.dp),
         ) {
-            Text("A thought for the day", color = skin.cardLabel, fontSize = 11.sp)
-            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.Top) {
+            Row(verticalAlignment = Alignment.Top) {
                 Text("“", style = serif(40), color = Ice, lineHeight = 42.sp)
                 Text(quote, Modifier.weight(1f).padding(start = 8.dp, top = 4.dp), style = serif(20), lineHeight = 27.sp)
             }
