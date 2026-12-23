@@ -154,7 +154,7 @@ fun BastetApp(
                             tabs.forEachIndexed { index, item ->
                                 val selected = tab == index
                                 Column(
-                                    Modifier.width(49.dp).clip(RoundedCornerShape(16.dp))
+                                    Modifier.width(46.dp).clip(RoundedCornerShape(16.dp))
                                         .background(if (selected) Ice.copy(alpha = .13f) else Color.Transparent)
                                         .clickable {
                                             tab = index
