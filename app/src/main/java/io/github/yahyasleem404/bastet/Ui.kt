@@ -153,11 +153,6 @@ fun BastetApp(
                             choosing -> FoldersScreen(tracks, folders, onFolders) { choosing = false }
                             recap -> RecapScreen { recap = false }
                             library.isEmpty() -> Message("No music found here.", "Choose folders") { choosing = true }
-                                name, onName, folders.size, tracks, podcastsEnabled, onPodcastsEnabled,
-                                orderedTabs.map { it.id }, visibleNavigationTabs, onNavigationChange,
-                                { choosing = true },
-                            ) { recap = true }
-                            library.isEmpty() -> Message("No music found here.", "Choose folders") { choosing = true }
                             album != null -> AlbumScreen(album, onPlay, collection)
                             band != null -> BandScreen(band, onPlay, collection) { albumId = it }
                             tab == "home" -> HomeScreen(
