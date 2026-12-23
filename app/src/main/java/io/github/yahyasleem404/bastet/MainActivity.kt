@@ -139,7 +139,15 @@ class MainActivity : ComponentActivity() {
             .setUri(uri)
             .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build())
             .setMediaMetadata(MediaMetadata.Builder().setTitle(episode.title).setArtist(episode.feed)
-                .setAlbumTitle("Podcast").setArtworkUri(episode.image.takeIf { it.startsWith("http") }?.let(android.net.Uri::parse)).build())
+                .setAlbumTitle("Podcast").setArtworkUri(episode.image.takeIf { it.startsWith("http") }?.let(android.net.Uri::parse))
+                .setExtras(android.os.Bundle().apply {
+                    val podcastShow = PodcastStore(this@MainActivity).use { store -> store.shows().firstOrNull { it.feed == episode.feed } }
+                    putString("bastet.podcast.showTitle", podcastShow?.title.orEmpty())
+                    putString("bastet.podcast.showAuthor", podcastShow?.author.orEmpty())
+                    putString("bastet.podcast.description", episode.description)
+                    putString("bastet.podcast.image", episode.image)
+                    putString("bastet.podcast.chaptersUrl", episode.chaptersUrl)
+                }).build())
             .build()
         controller.setMediaItem(item)
         controller.prepare()
