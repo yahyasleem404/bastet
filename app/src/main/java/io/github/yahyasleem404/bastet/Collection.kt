@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -200,6 +201,25 @@ class CollectionStore(context: Context) {
         persistPlaylists(data.copy(playlists = data.playlists + (name to playlist.filterNot { it == trackId })))
     }
 
+    fun renamePlaylist(oldName: String, newName: String): Boolean {
+        val cleaned = newName.trim().take(40)
+        if (oldName !in data.playlists || cleaned.isEmpty()) return false
+        if (cleaned != oldName && cleaned in data.playlists) return false
+        if (cleaned == oldName) return true
+        val updated = LinkedHashMap(data.playlists)
+        val songs = updated.remove(oldName) ?: return false
+        updated[cleaned] = songs
+        persistPlaylists(data.copy(playlists = updated))
+        return true
+    }
+
+    fun movePlaylistTrack(name: String, from: Int, to: Int) {
+        val songs = data.playlists[name] ?: return
+        if (from !in songs.indices || to !in songs.indices || from == to) return
+        val reordered = songs.toMutableList().apply { add(to, removeAt(from)) }
+        persistPlaylists(data.copy(playlists = data.playlists + (name to reordered)))
+    }
+
     fun deletePlaylist(name: String) = persistPlaylists(data.copy(playlists = data.playlists - name))
 
     private companion object {
@@ -347,8 +367,9 @@ fun FavoritesScreen(
             LazyColumn(contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp)) {
                 items(bands, key = { it.name }) { band ->
                     Column {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            TextButton(onClick = { openArtist(band.name) }) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Cover(band.albums.last().id, Modifier.size(52.dp))
+                            TextButton(onClick = { openArtist(band.name) }, modifier = Modifier.weight(1f)) {
                                 Text(band.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             FavoriteButton(true, "${band.name}") { collection.toggleArtist(band.name) }
@@ -367,9 +388,10 @@ fun FavoritesScreen(
                 }
                 items(favoriteTracks, key = { it.id }) { track ->
                     Column {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Cover(track.albumId, Modifier.size(52.dp))
                             Column(
-                                Modifier.weight(1f).padding(vertical = 8.dp)
+                                Modifier.weight(1f).padding(start = 12.dp, top = 8.dp, bottom = 8.dp)
                                     .clickable { onPlay(favoriteTracks, favoriteTracks.indexOf(track), false) },
                             ) {
                                 Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -395,6 +417,8 @@ fun PlaylistsScreen(tracks: List<Track>, collection: CollectionStore, onPlay: (L
     var creating by rememberSaveable { mutableStateOf(false) }
     var draft by rememberSaveable { mutableStateOf("") }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    var renameDraft by rememberSaveable { mutableStateOf("") }
     val playlist = selected?.let { collection.data.playlists[it]?.mapNotNull { id -> tracks.find { t -> t.id == id } } }
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
         Header("Playlists", "${count(collection.data.playlists.size, "playlist")}")
@@ -426,6 +450,7 @@ fun PlaylistsScreen(tracks: List<Track>, collection: CollectionStore, onPlay: (L
                             val queue = ids.mapNotNull { id -> tracks.find { it.id == id } }
                             if (queue.isNotEmpty()) onPlay(queue, 0, false)
                         }) { Text("Play") }
+                        TextButton(onClick = { selected = name; renameDraft = name; renaming = true }) { Text("Rename") }
                         TextButton(onClick = { collection.deletePlaylist(name) }) { Text("Delete") }
                     }
                     HorizontalDivider(color = Line)
@@ -433,15 +458,27 @@ fun PlaylistsScreen(tracks: List<Track>, collection: CollectionStore, onPlay: (L
             }
         } else {
             val name = selected.orEmpty()
-            Text(name, style = serif(22), modifier = Modifier.padding(vertical = 8.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(name, style = serif(22), modifier = Modifier.weight(1f).padding(vertical = 8.dp))
+                TextButton(onClick = { renameDraft = name; renaming = true }) { Text("Rename") }
+            }
             playlist?.let { songs ->
                 if (songs.isNotEmpty()) Button(onClick = { onPlay(songs, 0, false) }, Modifier.fillMaxWidth()) { Text("Play playlist") }
                 LazyColumn {
-                    items(songs, key = { it.id }) { track ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+                    itemsIndexed(songs, key = { _, track -> track.id }) { index, track ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Cover(track.albumId, Modifier.size(52.dp))
+                            Column(Modifier.weight(1f).padding(start = 12.dp, vertical = 8.dp)) {
                                 Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(track.artist, color = Mist, fontSize = 12.sp)
+                                Text("${track.artist} · ${track.album}", color = Mist, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Column {
+                                IconButton(onClick = { collection.movePlaylistTrack(name, index, index - 1) }, enabled = index > 0) {
+                                    Text("↑", color = if (index > 0) Snow else Mist)
+                                }
+                                IconButton(onClick = { collection.movePlaylistTrack(name, index, index + 1) }, enabled = index < songs.lastIndex) {
+                                    Text("↓", color = if (index < songs.lastIndex) Snow else Mist)
+                                }
                             }
                             TextButton(onClick = { collection.removeFromPlaylist(name, track.id) }) { Text("Remove") }
                         }
@@ -451,4 +488,24 @@ fun PlaylistsScreen(tracks: List<Track>, collection: CollectionStore, onPlay: (L
             }
         }
     }
+    if (renaming) {
+        AlertDialog(
+            onDismissRequest = { renaming = false },
+            title = { Text("Rename playlist") },
+            text = {
+                OutlinedTextField(renameDraft, { renameDraft = it }, singleLine = true, label = { Text("Playlist name") })
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val oldName = selected
+                    if (oldName != null && collection.renamePlaylist(oldName, renameDraft)) {
+                        selected = renameDraft.trim().take(40)
+                    }
+                    renaming = false
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { renaming = false }) { Text("Cancel") } },
+        )
+    }
+
 }
