@@ -43,6 +43,31 @@ private fun PodcastBusy(label:String) {
 }
 
 @Composable
+private fun PodcastEpisodeRow(
+ episode:PodcastEpisode,
+ downloading:Boolean,
+ onPlay:()->Unit,
+ onDownload:()->Unit
+) {
+ Row(Modifier.fillMaxWidth().padding(vertical=9.dp),verticalAlignment=Alignment.CenterVertically) {
+  Column(Modifier.weight(1f).clickable(onClick=onPlay).padding(end=8.dp)) {
+   Text(episode.title,color=Snow,maxLines=2,overflow=TextOverflow.Ellipsis,fontSize=13.sp)
+   Text(if(episode.localPath!=null)"Downloaded" else episode.published.ifBlank{"Tap to stream"},
+    color=if(episode.localPath!=null)Ice else Mist,fontSize=9.sp)
+  }
+  if(episode.localPath!=null) {
+   Text("SAVED",color=Ice,fontSize=9.sp,modifier=Modifier.padding(horizontal=7.dp))
+  } else {
+   TextButton(enabled=!downloading,onClick=onDownload,contentPadding=PaddingValues(horizontal=7.dp,vertical=2.dp)) {
+    Text(if(downloading)"Saving…" else "↓ Download",fontSize=10.sp)
+   }
+  }
+  Text("▶",color=Ice,fontSize=15.sp,modifier=Modifier.clickable(onClick=onPlay).padding(start=5.dp,end=3.dp))
+ }
+ HorizontalDivider(color=Line.copy(alpha=.4f))
+}
+
+@Composable
 fun PodcastsScreen(onPlay:(PodcastEpisode)->Unit) {
  val context=LocalContext.current
  val scope=rememberCoroutineScope()
@@ -54,6 +79,8 @@ fun PodcastsScreen(onPlay:(PodcastEpisode)->Unit) {
  var feedUrl by remember { mutableStateOf("") }
  var results by remember { mutableStateOf<List<PodcastSearchResult>>(emptyList()) }
  var selected by remember { mutableStateOf<String?>(null) }
+ var section by remember { mutableStateOf("Shows") }
+ var downloading by remember { mutableStateOf<Set<String>>(emptySet()) }
  var busy by remember { mutableStateOf(false) }
  var busyLabel by remember { mutableStateOf("Loading your podcasts…") }
  var loadingFeeds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -149,10 +176,53 @@ fun PodcastsScreen(onPlay:(PodcastEpisode)->Unit) {
    }
   } else {
    Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
-    Text("PODCAST DOWNLOADS PAUSED",color=Mist,fontSize=10.sp,letterSpacing=.7.sp)
+    Text("MANUAL DOWNLOADS ONLY",color=Mist,fontSize=10.sp,letterSpacing=.7.sp)
+   }
+   Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=5.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+    listOf("Shows","New","Downloads").forEach { item ->
+     val active=section==item
+     TextButton(onClick={section=item;selected=null},modifier=Modifier.weight(1f),contentPadding=PaddingValues(vertical=4.dp)) {
+      Text(item,color=if(active)Ice else Mist,fontSize=12.sp)
+     }
+    }
    }
    if(!ready) {
     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){PodcastBusy("Loading your library…")}
+   } else if(section=="New") {
+    val latest=episodes.take(50)
+    if(latest.isEmpty()) {
+     Column(Modifier.fillMaxSize().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+      Text("No episodes yet.",style=serif(20),color=Snow)
+      Text("Refresh your shows to find the latest releases.",Modifier.padding(top=6.dp),color=Mist,fontSize=11.sp)
+     }
+    } else {
+     Text("LATEST RELEASES · NEWEST FIRST",Modifier.padding(start=16.dp,top=5.dp,bottom=4.dp),color=Ice,fontSize=10.sp,letterSpacing=.8.sp)
+     LazyColumn(contentPadding=PaddingValues(start=16.dp,end=16.dp,bottom=24.dp)) {
+      items(latest,key={it.guid}) { ep ->
+       PodcastEpisodeRow(ep,ep.guid in downloading,{onPlay(ep)}) {
+        downloading=downloading+ep.guid
+        scope.launch {
+         try { downloadPodcastEpisode(context,ep);reload() }
+         catch(e:Exception){error=e.message?: "Could not download episode"}
+         finally { downloading=downloading-ep.guid }
+        }
+       }
+      }
+     }
+    }
+   } else if(section=="Downloads") {
+    val saved=episodes.filter { ep -> ep.localPath?.let { java.io.File(it).exists() }==true }
+    if(saved.isEmpty()) {
+     Column(Modifier.fillMaxSize().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+      Text("Nothing downloaded yet.",style=serif(20),color=Snow)
+      Text("Use Download beside an episode to save it for offline listening.",Modifier.padding(top=6.dp),color=Mist,fontSize=11.sp)
+     }
+    } else {
+     Text(saved.size.toString()+" SAVED EPISODES",Modifier.padding(start=16.dp,top=5.dp,bottom=4.dp),color=Ice,fontSize=10.sp,letterSpacing=.8.sp)
+     LazyColumn(contentPadding=PaddingValues(start=16.dp,end=16.dp,bottom=24.dp)) {
+      items(saved,key={it.guid}) { ep -> PodcastEpisodeRow(ep,false,{onPlay(ep)}) {} }
+     }
+    }
    } else if(selected!=null) {
     val show=shows.firstOrNull{it.feed==selected}
     if(show==null) {
@@ -179,8 +249,7 @@ fun PodcastsScreen(onPlay:(PodcastEpisode)->Unit) {
       }
      }
      if(show.description.isNotBlank()) {
-      Text(show.description,Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=6.dp),
-       color=Mist,fontSize=11.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
+      Text(show.description,Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=6.dp),color=Mist,fontSize=11.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
      }
      HorizontalDivider(Modifier.padding(horizontal=16.dp,vertical=6.dp),color=Line)
      when {
@@ -191,15 +260,14 @@ fun PodcastsScreen(onPlay:(PodcastEpisode)->Unit) {
       }
       else -> LazyColumn(contentPadding=PaddingValues(start=16.dp,end=16.dp,bottom=24.dp)) {
        items(showEpisodes,key={it.guid}) { ep ->
-        Row(Modifier.fillMaxWidth().clickable { onPlay(ep) }.padding(vertical=11.dp),verticalAlignment=Alignment.CenterVertically) {
-         Column(Modifier.weight(1f)) {
-          Text(ep.title,color=Snow,maxLines=2,overflow=TextOverflow.Ellipsis,fontSize=13.sp)
-          Text(if(ep.localPath!=null)"Downloaded" else ep.published.ifBlank{"Tap to stream"},
-           color=if(ep.localPath!=null)Ice else Mist,fontSize=9.sp)
+        PodcastEpisodeRow(ep,ep.guid in downloading,{onPlay(ep)}) {
+         downloading=downloading+ep.guid
+         scope.launch {
+          try { downloadPodcastEpisode(context,ep);reload() }
+          catch(e:Exception){error=e.message?: "Could not download episode"}
+          finally { downloading=downloading-ep.guid }
          }
-         Text("▶",color=Ice,fontSize=15.sp,modifier=Modifier.padding(start=10.dp))
         }
-        HorizontalDivider(color=Line.copy(alpha=.4f))
        }
       }
      }
@@ -214,10 +282,8 @@ fun PodcastsScreen(onPlay:(PodcastEpisode)->Unit) {
     LazyColumn(contentPadding=PaddingValues(start=12.dp,end=12.dp,bottom=20.dp)) {
      items(shows,key={it.feed}) { show ->
       val showEpisodes=episodes.count{it.feed==show.feed}
-      Column(Modifier.fillMaxWidth().padding(vertical=5.dp)
-       .background(Slate.copy(alpha=.34f),RoundedCornerShape(13.dp))
-       .clickable { selected=show.feed }
-       .padding(horizontal=12.dp,vertical=12.dp)) {
+      Column(Modifier.fillMaxWidth().padding(vertical=5.dp).background(Slate.copy(alpha=.34f),RoundedCornerShape(13.dp))
+       .clickable { selected=show.feed }.padding(horizontal=12.dp,vertical=12.dp)) {
        Row(verticalAlignment=Alignment.CenterVertically) {
         PodcastArtwork(show.image,Modifier.size(58.dp))
         Column(Modifier.weight(1f).padding(horizontal=11.dp)) {
