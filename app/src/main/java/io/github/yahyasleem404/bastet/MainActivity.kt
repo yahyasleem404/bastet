@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        PodcastScheduler.ensure(applicationContext)
         if (savedInstanceState == null) openPlayer = intent.getBooleanExtra(OPEN_PLAYER, false)
         val dark = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = dark, navigationBarStyle = dark)
@@ -88,6 +89,7 @@ class MainActivity : ComponentActivity() {
                 },
                 onAllow = { ask.launch(wanted) }, onPlay = ::play,
                 openPlayer = openPlayer, onPlayerOpened = { openPlayer = false },
+                onPlayPodcast = ::playPodcast,
             )
         }
     }
@@ -109,6 +111,19 @@ class MainActivity : ComponentActivity() {
         future?.let { MediaController.releaseFuture(it) }
         player = null
         super.onStop()
+    }
+
+    private fun playPodcast(episode: PodcastEpisode) {
+        val controller = player ?: return
+        val uri = episode.localPath?.let { android.net.Uri.fromFile(java.io.File(it)) } ?: android.net.Uri.parse(episode.audioUrl)
+        val item = MediaItem.Builder()
+            .setMediaId("podcast:" + episode.guid)
+            .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build())
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(episode.title).setArtist(episode.feed).setAlbumTitle("Podcast").setArtworkUri(android.net.Uri.parse(episode.image)).build())
+            .build()
+        controller.setMediaItem(item)
+        controller.prepare()
+        controller.play()
     }
 
     private fun play(tracks: List<Track>, start: Int, shuffle: Boolean) {
