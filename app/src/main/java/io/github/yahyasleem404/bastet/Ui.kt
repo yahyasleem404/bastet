@@ -52,6 +52,8 @@ fun BastetApp(
     podcastsEnabled: Boolean, onPodcastsEnabled: (Boolean) -> Unit,
     navigationOrder: List<String>, visibleNavigationTabs: Set<String>,
     onNavigationChange: (List<String>, Set<String>) -> Unit,
+    homeSectionOrder: List<String>, visibleHomeSections: Set<String>,
+    onHomeSectionsChange: (List<String>, Set<String>) -> Unit,
     onPlayPodcast: (PodcastEpisode) -> Unit,
 ) {
     var tab by rememberSaveable(key = "selected_navigation_destination") { mutableStateOf("home") }
@@ -83,6 +85,12 @@ fun BastetApp(
             (item.id == "home" || item.id in visibleNavigationTabs) &&
                 (item.id != "podcasts" || podcastsEnabled)
         }
+    }
+
+    val defaultHomeSectionOrder = listOf("quote", "album_of_day", "continue_listening", "recently_added", "wrapped", "favorite_artists")
+    val orderedHomeSections = remember(homeSectionOrder) {
+        (homeSectionOrder.filter { it in defaultHomeSectionOrder } +
+            defaultHomeSectionOrder.filterNot { it in homeSectionOrder }).distinct()
     }
 
     LaunchedEffect(podcastsEnabled, visibleNavigationTabs, navigationOrder) {
@@ -145,6 +153,7 @@ fun BastetApp(
                             settingsOpen -> SettingsScreen(
                                 name, onName, folders.size, tracks, podcastsEnabled, onPodcastsEnabled,
                                 orderedTabs.map { it.id }, visibleNavigationTabs, onNavigationChange,
+                                orderedHomeSections, visibleHomeSections, onHomeSectionsChange,
                                 { choosing = true },
                             ) { recap = true }
                             tab == "podcasts" && podcastsEnabled -> PodcastsScreen(onPlayPodcast)
@@ -159,6 +168,7 @@ fun BastetApp(
                                 library, name, player?.let { rememberNow(it).trackId }, homeState, collection,
                                 query, { query = it }, { bandName = it },
                                 { bandName = it.band; albumId = it.id }, onPlay, { recap = true },
+                                orderedHomeSections, visibleHomeSections,
                             )
                             tab == "tracks" -> TracksScreen(library.flatMap { it.tracks }, trackQuery, { trackQuery = it }, trackSort, { trackSort = it }, collection, onPlay)
                             tab == "albums" -> AlbumsScreen(library, albumsState, sort, { sort = it }) {
