@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackParameters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -114,6 +115,8 @@ fun NowPlaying(
     player: Player, collection: CollectionStore, close: () -> Unit, openArtist: (String) -> Unit,
 ) {
     val now = rememberNow(player)
+    val isPodcast = player.currentMediaItem?.mediaId?.startsWith("podcast:") == true
+    var speed by remember(player) { mutableFloatStateOf(player.playbackParameters.speed) }
     var position by remember { mutableLongStateOf(player.currentPosition) }
     var duration by remember { mutableLongStateOf(0L) }
     var dragging by remember { mutableStateOf<Float?>(null) }
@@ -176,6 +179,18 @@ fun NowPlaying(
                 color = tint.accent,
             )
             Text(now.album.uppercase(), color = Mist, fontSize = 10.sp, letterSpacing = 1.4.sp)
+            if (isPodcast) {
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { player.seekTo((player.currentPosition - 15_000L).coerceAtLeast(0L)) }) { Text("−15s") }
+                    TextButton(onClick = {
+                        val rates = listOf(1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f)
+                        val next = rates[(rates.indexOfFirst { it >= speed - .01f }.let { if (it < 0) 0 else it } + 1) % rates.size]
+                        player.setPlaybackParameters(PlaybackParameters(next))
+                        speed = next
+                    }) { Text(String.format(java.util.Locale.US, "%.2gx", speed)) }
+                    TextButton(onClick = { player.seekTo((player.currentPosition + 30_000L).coerceAtMost(duration.takeIf { it > 0 } ?: Long.MAX_VALUE)) }) { Text("+30s") }
+                }
+            }
             now.trackId?.let { id ->
                 NoteButton(collection.data.notes["song:$id"].orEmpty()) {
                     collection.setNote("song:$id", it)
