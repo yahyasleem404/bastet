@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.sp
 fun SettingsScreen(
     name: String, onName: (String) -> Unit, chosenFolders: Int, tracks: List<Track>,
     podcastsEnabled: Boolean, onPodcastsEnabled: (Boolean) -> Unit,
+    navigationOrder: List<String>, visibleNavigationTabs: Set<String>,
+    onNavigationChange: (List<String>, Set<String>) -> Unit,
     chooseFolders: () -> Unit, openRecap: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -85,6 +87,66 @@ fun SettingsScreen(
                 Text("Show or hide Podcasts. Your shows and downloads are kept when disabled.", color = Mist, fontSize = 12.sp)
             }
             Switch(checked = podcastsEnabled, onCheckedChange = null)
+        }
+
+        Text("Navigation", Modifier.padding(top = 24.dp, bottom = 4.dp), style = serif(22))
+        Text(
+            "Choose which destinations appear and arrange their order. Home is always available.",
+            color = Mist, fontSize = 12.sp,
+        )
+        val navigationLabels = listOf(
+            "home" to "Home",
+            "tracks" to "Tracks",
+            "artists" to "Artists",
+            "albums" to "Albums",
+            "favorites" to "Favorites",
+            "playlists" to "Playlists",
+            "podcasts" to "Podcasts",
+        )
+        navigationOrder.forEachIndexed { index, id ->
+            val label = navigationLabels.firstOrNull { it.first == id }?.second ?: return@forEachIndexed
+            val enabled = id != "home" && (id != "podcasts" || podcastsEnabled)
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(
+                    checked = id == "home" || id in visibleNavigationTabs,
+                    onCheckedChange = { checked ->
+                        val updated = visibleNavigationTabs.toMutableSet().apply {
+                            if (checked) add(id) else remove(id)
+                        }
+                        onNavigationChange(navigationOrder, updated)
+                    },
+                    enabled = enabled,
+                )
+                Column(Modifier.weight(1f).padding(start = 6.dp, end = 8.dp)) {
+                    Text(label)
+                    if (id == "home") {
+                        Text("Your primary destination", color = Mist, fontSize = 11.sp)
+                    } else if (id == "podcasts" && !podcastsEnabled) {
+                        Text("Enable Podcasts in Features to show it", color = Mist, fontSize = 11.sp)
+                    }
+                }
+                IconButton(
+                    onClick = {
+                        val updated = navigationOrder.toMutableList()
+                        val moved = updated.removeAt(index)
+                        updated.add(index - 1, moved)
+                        onNavigationChange(updated, visibleNavigationTabs)
+                    },
+                    enabled = index > 0,
+                ) { Text("↑", color = if (index > 0) Snow else Mist) }
+                IconButton(
+                    onClick = {
+                        val updated = navigationOrder.toMutableList()
+                        val moved = updated.removeAt(index)
+                        updated.add(index + 1, moved)
+                        onNavigationChange(updated, visibleNavigationTabs)
+                    },
+                    enabled = index < navigationOrder.lastIndex,
+                ) { Text("↓", color = if (index < navigationOrder.lastIndex) Snow else Mist) }
+            }
         }
 
         Text("Theme", Modifier.padding(top = 24.dp, bottom = 4.dp), style = serif(22))
