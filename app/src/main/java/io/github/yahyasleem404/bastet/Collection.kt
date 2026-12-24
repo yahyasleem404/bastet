@@ -445,7 +445,7 @@ fun PlaylistsScreen(tracks: List<Track>, collection: CollectionStore, onPlay: (L
                     TextButton(onClick = { creating = false }) { Text("Cancel") }
                 }
             }
-            LazyColumn(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.weight(1f)) {
                 items(collection.data.playlists.keys.sorted(), key = { it }) { name ->
                     val size = collection.data.playlists[name].orEmpty().size
                     Row(
@@ -508,7 +508,7 @@ fun PlaylistsScreen(tracks: List<Track>, collection: CollectionStore, onPlay: (L
                 }
             }
             LazyColumn(
-                Modifier.fillMaxSize(),
+                Modifier.weight(1f),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
             ) {
                 item {
