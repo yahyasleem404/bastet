@@ -292,6 +292,10 @@ fun NowPlaying(
                 Modifier.fillMaxWidth().padding(top = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
             ) {
+                Control(R.drawable.ic_stop, "Stop playback") {
+                    player.stop()
+                    player.clearMediaItems()
+                }
                 Control(R.drawable.ic_shuffle, if (now.shuffle) "Shuffle on" else "Shuffle off", now.shuffle) {
                     player.shuffleModeEnabled = !now.shuffle
                 }
