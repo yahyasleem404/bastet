@@ -58,7 +58,15 @@ val GoldenSkin = Skin(
     "Continue the listening", "Recently collected", "Out of rotation",
 )
 
-val Skins = listOf(GoldenSkin, WinterSkin, GrimoireSkin, VinylSkin)
+val SilversForestSkin = Skin(
+    "silvers_forest", "Silver's Forest", "Deep evergreen, moss and moonlit silver",
+    Color(0xFF08130F), Color(0xFF10231A), Color(0xFF294536), Color(0xFFE0EAE2), Color(0xFF9AAFA0), Color(0xFF83B98D),
+    Color(0xFF193426), Color(0xFFE0EAE2), Color(0xFF9AAFA0), Color(0xFF9BC9A2),
+    16.dp, Color(0xFF547B60), variable(R.font.cormorant), FontWeight.SemiBold,
+    "Among the evergreens", "Freshly gathered", "Lost in the woods",
+)
+
+val Skins = listOf(GoldenSkin, WinterSkin, GrimoireSkin, VinylSkin, SilversForestSkin)
 
 object Look {
     var skin by mutableStateOf(GoldenSkin)
