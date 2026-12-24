@@ -206,6 +206,32 @@ fun SettingsScreen(
                 RadioButton(selected = Look.skin == skin, onClick = null)
             }
         }
+
+        Text("Custom palette", Modifier.padding(top = 20.dp, bottom = 4.dp), style = serif(20))
+        Text(
+            "Edit the six core colors with HEX values. Changes apply immediately and are saved automatically.",
+            color = Mist, fontSize = 12.sp,
+        )
+        PaletteColorField("Background", Look.skin.night) { color ->
+            Look.skin = Look.skin.copy(id = "custom", label = "Custom palette", about = "Your own color palette", night = color)
+        }
+        PaletteColorField("Surface", Look.skin.slate) { color ->
+            Look.skin = Look.skin.copy(id = "custom", label = "Custom palette", about = "Your own color palette", slate = color, card = color)
+        }
+        PaletteColorField("Borders and dividers", Look.skin.line) { color ->
+            Look.skin = Look.skin.copy(id = "custom", label = "Custom palette", about = "Your own color palette", line = color)
+        }
+        PaletteColorField("Primary text", Look.skin.snow) { color ->
+            Look.skin = Look.skin.copy(id = "custom", label = "Custom palette", about = "Your own color palette", snow = color, onCard = color)
+        }
+        PaletteColorField("Secondary text", Look.skin.mist) { color ->
+            Look.skin = Look.skin.copy(id = "custom", label = "Custom palette", about = "Your own color palette", mist = color, cardMuted = color)
+        }
+        PaletteColorField("Accent", Look.skin.accent) { color ->
+            Look.skin = Look.skin.copy(id = "custom", label = "Custom palette", about = "Your own color palette",
+                accent = color, cardLabel = color, coverBorder = color)
+        }
+
         Row(
             Modifier.fillMaxWidth()
                 .toggleable(value = Look.coverColors, role = Role.Switch) { Look.coverColors = it }
@@ -250,5 +276,36 @@ fun SettingsScreen(
         Text("About", Modifier.padding(top = 24.dp, bottom = 8.dp), style = serif(22))
         Text("Bastet $version")
         Text("Developed by Yahya and Claude", Modifier.padding(bottom = 32.dp), color = Mist)
+    }
+}
+
+
+@Composable
+private fun PaletteColorField(label: String, color: Color, onColorChange: (Color) -> Unit) {
+    var hex by remember(color) {
+        mutableStateOf("%06X".format(color.value.toLong() and 0xFFFFFF))
+    }
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(34.dp).clip(CircleShape).background(color)
+                .border(1.dp, Mist.copy(alpha = .45f), CircleShape)
+        )
+        OutlinedTextField(
+            value = hex,
+            onValueChange = { input ->
+                val cleaned = input.removePrefix("#")
+                    .filter { it.isDigit() || it.lowercaseChar() in 'a'..'f' }
+                    .take(6).uppercase()
+                hex = cleaned
+                if (cleaned.length == 6) {
+                    runCatching { Color(android.graphics.Color.parseColor("#$cleaned")) }
+                        .onSuccess(onColorChange)
+                }
+            },
+            modifier = Modifier.weight(1f).padding(start = 12.dp),
+            label = { Text(label) },
+            prefix = { Text("#") },
+            singleLine = true,
+        )
     }
 }
