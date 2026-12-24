@@ -123,7 +123,6 @@ class PlaybackService : MediaSessionService() {
                 override fun onPlaybackResumption(
                     mediaSession: MediaSession,
                     controller: MediaSession.ControllerInfo,
-                    isForPlayback: Boolean,
                 ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
                     val saved = playbackStateStore.read()
                         ?: return Futures.immediateFailedFuture(IllegalStateException("No saved playback queue"))
