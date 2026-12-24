@@ -2,7 +2,6 @@ package io.github.yahyasleem404.bastet
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -131,7 +130,7 @@ fun BastetApp(
         val tint = rememberTint(player?.let { rememberNow(it).albumId })
         Tinted(tint) {
             Surface(Modifier.fillMaxSize().uiSoundEffects(), color = Night, contentColor = Snow) {
-                Column(Modifier.background(Brush.verticalGradient(listOf(tint.wash, Night))).safeDrawingPadding().animateContentSize()) {
+                Column(Modifier.background(Brush.verticalGradient(listOf(tint.wash, Night))).safeDrawingPadding()) {
                     if (playingOpen && player != null) {
                         if (queueOpen) {
                             QueueScreen(player) { queueOpen = false }
