@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,7 +76,7 @@ fun ArtistsScreen(
                         fun jumpTo(y: Float) {
                             val index = ((y / size.height) * letters.size).toInt().coerceIn(0, letters.lastIndex)
                             artistIndexes[letters[index]]?.let { target ->
-                                scope.launch { state.animateScrollToItem(target + 1) }
+                                scope.launch { state.scrollToItem(target + 1) }
                             }
                         }
                         jumpTo(down.position.y)
