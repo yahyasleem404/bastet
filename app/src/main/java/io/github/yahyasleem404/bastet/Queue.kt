@@ -85,6 +85,7 @@ fun QueueScreen(player: Player, close: () -> Unit) {
     }
     val currentIndex = remember(player, revision) { player.currentMediaItemIndex }
     val count = queueItems.size
+    var reordering by rememberSaveable(player) { mutableStateOf(false) }
     val canChangeQueue = remember(player, revision) {
         player.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)
     }
@@ -109,14 +110,26 @@ fun QueueScreen(player: Player, close: () -> Unit) {
         ) {
             TextButton(onClick = close) { Text("Back") }
             Text("Queue", style = serif(25), color = Snow)
-            TextButton(
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = { reordering = !reordering },
+                    enabled = canChangeQueue && count > currentIndex + 1,
+                ) {
+                    Text(
+                        "↕",
+                        color = if (reordering) Ice else Mist,
+                        fontSize = 22.sp,
+                    )
+                }
+                TextButton(
                 onClick = {
                     val activeIndex = player.currentMediaItemIndex
                     if (activeIndex >= 0) player.removeMediaItems(activeIndex + 1, player.mediaItemCount)
                     else player.clearMediaItems()
                 },
                 enabled = count > currentIndex + 1,
-            ) { Text("Clear upcoming") }
+                ) { Text("Clear upcoming") }
+            }
         }
         Text(
             if (!canChangeQueue) "Queue editing unavailable: player command not granted"
@@ -155,19 +168,17 @@ fun QueueScreen(player: Player, close: () -> Unit) {
                             }
                         }
                         if (!isCurrent && index > currentIndex) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                IconButton(
-                                    onClick = {
-                                        moveQueueItem(index, index - 1)
-                                    },
-                                    enabled = canChangeQueue && index > currentIndex + 1,
-                                ) { Text("↑", color = Snow, fontSize = 20.sp) }
-                                IconButton(
-                                    onClick = {
-                                        moveQueueItem(index, index + 1)
-                                    },
-                                    enabled = canChangeQueue && index < count - 1,
-                                ) { Text("↓", color = Snow, fontSize = 20.sp) }
+                            if (reordering) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    IconButton(
+                                        onClick = { moveQueueItem(index, index - 1) },
+                                        enabled = canChangeQueue && index > currentIndex + 1,
+                                    ) { Text("↑", color = Snow, fontSize = 20.sp) }
+                                    IconButton(
+                                        onClick = { moveQueueItem(index, index + 1) },
+                                        enabled = canChangeQueue && index < count - 1,
+                                    ) { Text("↓", color = Snow, fontSize = 20.sp) }
+                                }
                             }
                             TextButton(
                                 onClick = { if (canChangeQueue) player.removeMediaItem(index) },
