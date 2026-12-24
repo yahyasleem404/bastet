@@ -155,7 +155,11 @@ class MainActivity : ComponentActivity() {
                     .apply()
             }
             var folders by remember { mutableStateOf(prefs.getStringSet("folders", emptySet())!!.toSet()) }
-            val library = remember(tracks, folders) { tracks?.let { buildLibrary(it, folders) } }
+            val library by produceState<List<Band>?>(null, tracks, folders) {
+                value = tracks?.let { source ->
+                    withContext(Dispatchers.Default) { buildLibrary(source, folders) }
+                }
+            }
             LaunchedEffect(Unit) { if (!allowed) ask.launch(wanted) }
             LaunchedEffect(allowed, libraryRevision) {
                 if (allowed) {
