@@ -18,7 +18,7 @@ private fun variable(res: Int) = FontFamily(
 )
 
 /** Everything that differs between themes. */
-class Skin(
+data class Skin(
     val id: String, val label: String, val about: String,
     val night: Color, val slate: Color, val line: Color, val snow: Color, val mist: Color, val accent: Color,
     val card: Color, val onCard: Color, val cardMuted: Color, val cardLabel: Color,
