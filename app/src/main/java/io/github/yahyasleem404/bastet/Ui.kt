@@ -195,17 +195,17 @@ fun BastetApp(
                     Surface(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
                         shape = RoundedCornerShape(22.dp),
-                        color = Color(0xFF1B1711),
+                        color = Slate,
                         tonalElevation = 0.dp,
                         shadowElevation = 14.dp,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Ice.copy(alpha = .22f)),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Line.copy(alpha = .9f)),
                     ) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                             availableTabs.forEach { item ->
                                 val selected = tab == item.id
                                 Column(
                                     Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
-                                        .background(if (selected) Ice.copy(alpha = .13f) else Color.Transparent)
+                                        .background(if (selected) Ice.copy(alpha = .16f) else Color.Transparent)
                                         .clickable {
                                             if (settingsOpen) settingsOpen = false
                                             tab = item.id
