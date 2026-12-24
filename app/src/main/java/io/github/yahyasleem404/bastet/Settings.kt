@@ -28,8 +28,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.awaitPointerEvent
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -296,6 +297,8 @@ private fun PaletteColorField(label: String, color: Color, onColorChange: (Color
         FloatArray(3).also { android.graphics.Color.colorToHSV(color.toArgb(), it) }
     }
     var selectedHue by remember(color) { mutableFloatStateOf(hsv[0]) }
+    val currentHsv by rememberUpdatedState(hsv)
+    val onCurrentColorChange by rememberUpdatedState(onColorChange)
     val wheelColors = remember {
         (0..360 step 30).map { Color.hsv(it.toFloat(), 1f, 1f) }
     }
@@ -303,27 +306,38 @@ private fun PaletteColorField(label: String, color: Color, onColorChange: (Color
         Text(label, style = MaterialTheme.typography.titleSmall)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Canvas(
-                Modifier.size(112.dp).pointerInput(color) {
-                    fun choose(position: Offset) {
-                        val dx = position.x - size.width / 2f
-                        val dy = position.y - size.height / 2f
-                        selectedHue = ((Math.toDegrees(kotlin.math.atan2(dy, dx).toDouble()) + 360.0) % 360.0).toFloat()
-                        onColorChange(Color(android.graphics.Color.HSVToColor(floatArrayOf(selectedHue, hsv[1].coerceAtLeast(.55f), hsv[2].coerceAtLeast(.65f)))))
-                    }
-                    detectTapGestures { choose(it) }
-                }.pointerInput(color) {
-                    detectDragGestures { change, _ ->
-                        val dx = change.position.x - size.width / 2f
-                        val dy = change.position.y - size.height / 2f
-                        selectedHue = ((Math.toDegrees(kotlin.math.atan2(dy, dx).toDouble()) + 360.0) % 360.0).toFloat()
-                        onColorChange(Color(android.graphics.Color.HSVToColor(floatArrayOf(selectedHue, hsv[1].coerceAtLeast(.55f), hsv[2].coerceAtLeast(.65f)))))
+                Modifier.size(112.dp).pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        fun updateHue(position: Offset) {
+                            val dx = position.x - size.width / 2f
+                            val dy = position.y - size.height / 2f
+                            val hue = ((Math.toDegrees(kotlin.math.atan2(dy, dx).toDouble()) + 360.0) % 360.0).toFloat()
+                            selectedHue = hue
+                            val saturation = currentHsv[1].coerceAtLeast(.55f)
+                            val value = currentHsv[2].coerceAtLeast(.65f)
+                            onCurrentColorChange(Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, value))))
+                        }
+                        updateHue(down.position)
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull() ?: break
+                            updateHue(change.position)
+                            change.consume()
+                            if (event.changes.none { it.pressed }) break
+                        }
                     }
                 }
             ) {
                 drawCircle(brush = Brush.sweepGradient(wheelColors))
-                drawCircle(color = Color.White.copy(alpha = .9f), radius = size.minDimension * .055f,
-                    center = Offset(size.width / 2f + kotlin.math.cos(Math.toRadians(selectedHue.toDouble())).toFloat() * size.minDimension * .39f,
-                        size.height / 2f + kotlin.math.sin(Math.toRadians(selectedHue.toDouble())).toFloat() * size.minDimension * .39f))
+                drawCircle(
+                    color = Color.White.copy(alpha = .95f),
+                    radius = size.minDimension * .055f,
+                    center = Offset(
+                        size.width / 2f + kotlin.math.cos(Math.toRadians(selectedHue.toDouble())).toFloat() * size.minDimension * .39f,
+                        size.height / 2f + kotlin.math.sin(Math.toRadians(selectedHue.toDouble())).toFloat() * size.minDimension * .39f,
+                    ),
+                )
             }
             Box(
                 Modifier.padding(start = 12.dp).size(38.dp).clip(CircleShape).background(color)
