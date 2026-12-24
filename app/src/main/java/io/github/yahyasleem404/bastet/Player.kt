@@ -295,6 +295,8 @@ fun NowPlaying(
             ) {
                 Control(R.drawable.ic_stop, "Stop playback") {
                     player.stop()
+                    player.clearMediaItems()
+                    close()
                 }
                 Control(R.drawable.ic_shuffle, if (now.shuffle) "Shuffle on" else "Shuffle off", now.shuffle) {
                     player.shuffleModeEnabled = !now.shuffle
