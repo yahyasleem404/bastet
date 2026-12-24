@@ -369,7 +369,7 @@ fun FavoritesScreen(
                 items(bands, key = { it.name }) { band ->
                     Column {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Cover(band.albums.last().id, Modifier.size(52.dp))
+                            Cover(band.albums.last().id, Modifier.size(52.dp), requestedSize = 160)
                             TextButton(onClick = { openArtist(band.name) }, modifier = Modifier.weight(1f)) {
                                 Text(band.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
@@ -390,7 +390,7 @@ fun FavoritesScreen(
                 items(favoriteTracks, key = { it.id }) { track ->
                     Column {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Cover(track.albumId, Modifier.size(52.dp))
+                            Cover(track.albumId, Modifier.size(52.dp), requestedSize = 160)
                             Column(
                                 Modifier.weight(1f).padding(start = 12.dp, top = 8.dp, bottom = 8.dp)
                                     .clickable { onPlay(favoriteTracks, favoriteTracks.indexOf(track), false) },
@@ -486,7 +486,7 @@ fun PlaylistsScreen(tracks: List<Track>, collection: CollectionStore, onPlay: (L
                 LazyColumn {
                     itemsIndexed(songs, key = { _, track -> track.id }) { index, track ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Cover(track.albumId, Modifier.size(52.dp))
+                            Cover(track.albumId, Modifier.size(52.dp), requestedSize = 160)
                             Column(Modifier.weight(1f).padding(start = 12.dp, top = 8.dp, bottom = 8.dp)) {
                                 Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("${track.artist} · ${track.album}", color = Mist, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
