@@ -131,6 +131,27 @@ fun NowPlaying(
     val podcastImage = podcastMetadata?.getString("bastet.podcast.image").orEmpty()
     val chaptersUrl = podcastMetadata?.getString("bastet.podcast.chaptersUrl").orEmpty()
     var chaptersExpanded by rememberSaveable(chaptersUrl) { mutableStateOf(false) }
+    var showSongInfo by rememberSaveable(now.trackId) { mutableStateOf(false) }
+    val mediaMetadata = player.mediaMetadata
+    val infoItems = buildList {
+        add("Title" to now.title)
+        if (now.artist.isNotBlank()) add("Artist" to now.artist)
+        if (mediaMetadata.albumTitle?.toString().orEmpty().isNotBlank()) {
+            add("Album" to mediaMetadata.albumTitle.toString())
+        }
+        if (mediaMetadata.albumArtist?.toString().orEmpty().isNotBlank()) {
+            add("Album artist" to mediaMetadata.albumArtist.toString())
+        }
+        if (mediaMetadata.genre?.toString().orEmpty().isNotBlank()) {
+            add("Genre" to mediaMetadata.genre.toString())
+        }
+        mediaMetadata.trackNumber?.takeIf { it > 0 }?.let { add("Track number" to it.toString()) }
+        mediaMetadata.discNumber?.takeIf { it > 0 }?.let { add("Disc number" to it.toString()) }
+        (mediaMetadata.recordingYear ?: mediaMetadata.releaseYear)?.takeIf { it > 0 }
+            ?.let { add("Year" to it.toString()) }
+        if (duration > 0L) add("Duration" to clock(duration))
+        if (isPodcast && podcastShowTitle.isNotBlank()) add("Podcast" to podcastShowTitle)
+    }
     val chapters by produceState<List<PodcastChapter>>(emptyList(), chaptersUrl) {
         value = emptyList()
         if (chaptersUrl.isNotBlank()) value = try { fetchPodcastChapters(chaptersUrl) } catch (_: Exception) { emptyList() }
@@ -151,10 +172,40 @@ fun NowPlaying(
                 .verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            if (showSongInfo) {
+                AlertDialog(
+                    onDismissRequest = { showSongInfo = false },
+                    title = { Text(if (isPodcast) "Episode information" else "Song information", style = serif(24)) },
+                    text = {
+                        Column(
+                            Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            infoItems.forEach { (label, value) ->
+                                Column {
+                                    Text(label.uppercase(), color = Mist, fontSize = 10.sp, letterSpacing = 1.sp)
+                                    Text(value, color = Snow, fontSize = 14.sp)
+                                }
+                            }
+                            if (isPodcast && podcastDescription.isNotBlank()) {
+                                HorizontalDivider(color = Line)
+                                Text("EPISODE DESCRIPTION", color = Mist, fontSize = 10.sp, letterSpacing = 1.sp)
+                                Text(podcastDescription, color = Snow, fontSize = 13.sp, lineHeight = 19.sp)
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { showSongInfo = false }) { Text("Close") }
+                    },
+                )
+            }
             val context = LocalContext.current
             val equalizer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = close) { Text("Close") }
+                IconButton(onClick = { showSongInfo = true }) {
+                    Text("ⓘ", color = Ice, fontSize = 25.sp, lineHeight = 25.sp)
+                }
                 TextButton(onClick = openQueue) { Text("Queue") }
                 SleepButton()
                 TextButton(onClick = {
