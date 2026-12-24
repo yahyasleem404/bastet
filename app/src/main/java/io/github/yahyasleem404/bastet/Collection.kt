@@ -423,40 +423,55 @@ fun PlaylistsScreen(tracks: List<Track>, collection: CollectionStore, onPlay: (L
     var renameDraft by rememberSaveable { mutableStateOf("") }
     var renameError by rememberSaveable { mutableStateOf<String?>(null) }
     var reorderMode by rememberSaveable { mutableStateOf(false) }
-    val playlist = selected?.let { collection.data.playlists[it]?.mapNotNull { id -> tracks.find { t -> t.id == id } } }
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
-        Header("Playlists", "${count(collection.data.playlists.size, "playlist")}")
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+
+    val playlistIds = selected?.let { collection.data.playlists[it] }
+    val playlist = remember(playlistIds, tracks) {
+        val byId = tracks.associateBy { it.id }
+        playlistIds.orEmpty().mapNotNull(byId::get)
+    }
+
+    if (selected == null) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+            Header("Playlists", "${count(collection.data.playlists.size, "playlist")}")
             Button(onClick = { creating = true }) { Text("New playlist") }
-            if (selected != null) TextButton(onClick = { selected = null }) { Text("All playlists") }
-        }
-        if (creating) {
-            OutlinedTextField(draft, { draft = it }, label = { Text("Playlist name") }, singleLine = true)
-            Row {
-                TextButton(onClick = {
-                    selected = collection.createPlaylist(draft)
-                    draft = ""
-                    creating = false
-                }) { Text("Create") }
-                TextButton(onClick = { creating = false }) { Text("Cancel") }
+            if (creating) {
+                OutlinedTextField(draft, { draft = it }, label = { Text("Playlist name") }, singleLine = true)
+                Row {
+                    TextButton(onClick = {
+                        selected = collection.createPlaylist(draft)
+                        draft = ""
+                        creating = false
+                    }) { Text("Create") }
+                    TextButton(onClick = { creating = false }) { Text("Cancel") }
+                }
             }
-        }
-        if (selected == null) {
-            LazyColumn {
+            LazyColumn(Modifier.fillMaxSize()) {
                 items(collection.data.playlists.keys.sorted(), key = { it }) { name ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        TextButton(onClick = { selected = name }) {
-                            val size = collection.data.playlists[name].orEmpty().size
-                            Text("$name · ${count(size, "song")}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val size = collection.data.playlists[name].orEmpty().size
+                    Row(
+                        Modifier.fillMaxWidth().clickable { selected = name }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(painterResource(R.drawable.ic_playlist), contentDescription = null, tint = Ice)
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(count(size, "song"), color = Mist, fontSize = 12.sp)
                         }
                         IconButton(onClick = {
-                            val ids = collection.data.playlists[name].orEmpty()
-                            val queue = ids.mapNotNull { id -> tracks.find { it.id == id } }
+                            val queue = collection.data.playlists[name].orEmpty().mapNotNull { id ->
+                                tracks.firstOrNull { it.id == id }
+                            }
                             if (queue.isNotEmpty()) onPlay(queue, 0, false)
                         }) {
                             Icon(painterResource(R.drawable.ic_play), contentDescription = "Play $name", tint = Ice)
                         }
-                        IconButton(onClick = { selected = name; renameDraft = name; renameError = null; renaming = true }) {
+                        IconButton(onClick = {
+                            selected = name
+                            renameDraft = name
+                            renameError = null
+                            renaming = true
+                        }) {
                             Icon(painterResource(R.drawable.ic_edit), contentDescription = "Rename $name", tint = Ice)
                         }
                         IconButton(onClick = { collection.deletePlaylist(name) }) {
@@ -465,11 +480,19 @@ fun PlaylistsScreen(tracks: List<Track>, collection: CollectionStore, onPlay: (L
                     }
                     HorizontalDivider(color = Line)
                 }
+                if (collection.data.playlists.isEmpty()) {
+                    item { Text("Create a playlist to start building your collection.", Modifier.padding(vertical = 24.dp), color = Mist) }
+                }
             }
-        } else {
-            val name = selected.orEmpty()
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(name, style = serif(22), modifier = Modifier.weight(1f).padding(vertical = 8.dp))
+        }
+    } else {
+        val name = selected.orEmpty()
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(name, style = serif(25), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 IconButton(onClick = { renameDraft = name; renameError = null; renaming = true }) {
                     Icon(painterResource(R.drawable.ic_edit), contentDescription = "Rename playlist", tint = Ice)
                 }
@@ -480,52 +503,88 @@ fun PlaylistsScreen(tracks: List<Track>, collection: CollectionStore, onPlay: (L
                         tint = if (reorderMode) Ice else Mist,
                     )
                 }
+                IconButton(onClick = { selected = null; reorderMode = false }) {
+                    Icon(painterResource(R.drawable.ic_close), contentDescription = "Close playlist", tint = Snow)
+                }
             }
-            playlist?.let { songs ->
-                if (songs.isNotEmpty()) Button(onClick = { onPlay(songs, 0, false) }, Modifier.fillMaxWidth()) { Text("Play playlist") }
-                LazyColumn {
-                    itemsIndexed(songs, key = { _, track -> track.id }) { index, track ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Cover(track.albumId, Modifier.size(52.dp), requestedSize = 160)
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            ) {
+                item {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        playlist.firstOrNull()?.let { first ->
+                            Cover(first.albumId, Modifier.size(196.dp).padding(top = 8.dp), requestedSize = 320)
+                        }
+                        Text(name, Modifier.padding(top = 16.dp), style = serif(27), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(count(playlist.size, "song"), Modifier.padding(top = 4.dp), color = Mist, fontSize = 13.sp)
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 18.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Button(
+                                onClick = { if (playlist.isNotEmpty()) onPlay(playlist, 0, false) },
+                                enabled = playlist.isNotEmpty(),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(painterResource(R.drawable.ic_play), contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Play")
+                            }
+                            OutlinedButton(
+                                onClick = { if (playlist.isNotEmpty()) onPlay(playlist, 0, true) },
+                                enabled = playlist.isNotEmpty(),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(painterResource(R.drawable.ic_shuffle), contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Shuffle")
+                            }
+                        }
+                        if (playlist.isEmpty()) {
+                            Text("This playlist has no available songs.", Modifier.padding(vertical = 20.dp), color = Mist)
+                        }
+                    }
+                }
+                itemsIndexed(playlist, key = { _, track -> track.id }) { index, track ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.weight(1f).clickable { onPlay(playlist, index, false) },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Cover(track.albumId, Modifier.size(54.dp), requestedSize = 160)
                             Column(Modifier.weight(1f).padding(start = 12.dp, top = 8.dp, bottom = 8.dp)) {
                                 Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("${track.artist} · ${track.album}", color = Mist, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            TrackQueueActions(track, player)
-                            if (reorderMode) {
-                                Column {
-                                    IconButton(
-                                        onClick = { collection.movePlaylistTrack(name, index, index - 1) },
-                                        enabled = index > 0,
-                                    ) {
-                                        Icon(
-                                            painterResource(R.drawable.ic_move_up),
-                                            contentDescription = "Move song up",
-                                            tint = if (index > 0) Snow else Mist,
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = { collection.movePlaylistTrack(name, index, index + 1) },
-                                        enabled = index < songs.lastIndex,
-                                    ) {
-                                        Icon(
-                                            painterResource(R.drawable.ic_move_down),
-                                            contentDescription = "Move song down",
-                                            tint = if (index < songs.lastIndex) Snow else Mist,
-                                        )
-                                    }
+                        }
+                        TrackQueueActions(track, player)
+                        if (reorderMode) {
+                            Column {
+                                IconButton(
+                                    onClick = { collection.movePlaylistTrack(name, index, index - 1) },
+                                    enabled = index > 0,
+                                ) {
+                                    Icon(painterResource(R.drawable.ic_move_up), contentDescription = "Move song up", tint = if (index > 0) Snow else Mist)
+                                }
+                                IconButton(
+                                    onClick = { collection.movePlaylistTrack(name, index, index + 1) },
+                                    enabled = index < playlist.lastIndex,
+                                ) {
+                                    Icon(painterResource(R.drawable.ic_move_down), contentDescription = "Move song down", tint = if (index < playlist.lastIndex) Snow else Mist)
                                 }
                             }
-                            IconButton(onClick = { collection.removeFromPlaylist(name, track.id) }) {
-                                Icon(painterResource(R.drawable.ic_delete), contentDescription = "Remove song", tint = Mist)
-                            }
                         }
-                        HorizontalDivider(color = Line)
+                        IconButton(onClick = { collection.removeFromPlaylist(name, track.id) }) {
+                            Icon(painterResource(R.drawable.ic_delete), contentDescription = "Remove song", tint = Mist)
+                        }
                     }
+                    HorizontalDivider(color = Line)
                 }
             }
         }
     }
+
     if (renaming) {
         AlertDialog(
             onDismissRequest = { renaming = false },
@@ -561,5 +620,4 @@ fun PlaylistsScreen(tracks: List<Track>, collection: CollectionStore, onPlay: (L
             dismissButton = { TextButton(onClick = { renaming = false }) { Text("Cancel") } },
         )
     }
-
 }
