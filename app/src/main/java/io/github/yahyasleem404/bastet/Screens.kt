@@ -29,10 +29,14 @@ import kotlinx.coroutines.launch
 fun ArtistsScreen(
     library: List<Band>, state: LazyListState, collection: CollectionStore, open: (String) -> Unit,
 ) {
-    val albums = library.sumOf { it.albums.size }
-    val letters = library.map { artistLetter(it.name) }.distinct().sortedBy { if (it == "#") "ZZ" else it }
-    val artistIndexes = library.mapIndexed { index, band -> artistLetter(band.name) to index }
-        .distinctBy { it.first }.toMap()
+    val albums = remember(library) { library.sumOf { it.albums.size } }
+    val letters = remember(library) {
+        library.map { artistLetter(it.name) }.distinct().sortedBy { if (it == "#") "ZZ" else it }
+    }
+    val artistIndexes = remember(library) {
+        library.mapIndexed { index, band -> artistLetter(band.name) to index }
+            .distinctBy { it.first }.toMap()
+    }
     val scope = rememberCoroutineScope()
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -119,11 +123,15 @@ private fun TileGrid(state: LazyGridState, content: LazyGridScope.() -> Unit) {
 fun AlbumsScreen(
     library: List<Band>, state: LazyGridState, sort: Int, onSort: (Int) -> Unit, open: (Album) -> Unit,
 ) {
-    val all = library.flatMap { it.albums }
-    val sorted = when (sort) {
-        1 -> all.sortedWith(compareBy<Album> { it.year }.thenBy { it.title })
-        2 -> all.sortedByDescending { it.added }
-        else -> all.sortedBy { it.title.lowercase() }
+    val all = remember(library) { library.flatMap { it.albums } }
+    val sorted = remember(all, sort) {
+        when (sort) {
+            1 -> all.sortedWith(
+                compareBy<Album> { it.year == 0 }.thenBy { it.year }.thenBy { it.title.lowercase() }
+            )
+            2 -> all.sortedByDescending { it.added }
+            else -> all.sortedBy { it.title.lowercase() }
+        }
     }
     TileGrid(state) {
         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -145,18 +153,23 @@ fun BandScreen(
     band: Band, onPlay: (List<Track>, Int, Boolean) -> Unit,
     collection: CollectionStore, open: (Long) -> Unit,
 ) {
-    val tracks = band.tracks
-    val years = band.albums.map { it.year }.filter { it > 0 }
+    val discography = remember(band.albums) {
+        band.albums.sortedWith(
+            compareBy<Album> { it.year == 0 }.thenBy { it.year }.thenBy { it.title.lowercase() }
+        )
+    }
+    val tracks = remember(discography) { discography.flatMap { it.tracks } }
+    val years = remember(discography) { discography.map { it.year }.filter { it > 0 } }
     val span = when {
         years.isEmpty() -> ""
         years.min() == years.max() -> " · ${years.min()}"
         else -> " · ${years.min()} to ${years.max()}"
     }
-    val minutes = tracks.sumOf { it.durationMs } / 60000
+    val minutes = remember(tracks) { tracks.sumOf { it.durationMs } / 60000 }
     TileGrid(rememberLazyGridState()) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
-                Cover(band.albums.last().id, Modifier.padding(top = 16.dp).fillMaxWidth(0.7f).align(Alignment.CenterHorizontally))
+                Cover(discography.lastOrNull()?.id ?: return@item, Modifier.padding(top = 16.dp).fillMaxWidth(0.7f).align(Alignment.CenterHorizontally))
                 Header(band.name, "${count(band.albums.size, "album")} · ${count(tracks.size, "track")} · $minutes min$span", "ARTIST");
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
@@ -175,7 +188,7 @@ fun BandScreen(
                 Text("Discography", Modifier.padding(top = 20.dp), style = serif(22))
             }
         }
-        items(band.albums, key = { it.id }) { album ->
+        items(discography, key = { it.id }) { album ->
             val year = if (album.year > 0) "${album.year} · " else ""
             AlbumTile(album, year + count(album.tracks.size, "track")) { open(album.id) }
         }
