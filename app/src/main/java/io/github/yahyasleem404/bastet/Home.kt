@@ -29,6 +29,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalTime
+import java.time.LocalDate
+import java.time.ZonedDateTime
+import kotlinx.coroutines.delay
 
 private fun greeting(name: String): String {
     val part = when (LocalTime.now().hour) {
@@ -114,12 +117,9 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun QuoteCard(quote: String, author: String, onSave: (String?, String?) -> Unit) {
+private fun QuoteCard(quote: DailyQuote) {
     val skin = Look.skin
     val shape = RoundedCornerShape(skin.corner + 4.dp)
-    var editing by remember { mutableStateOf(false) }
-    var draftQuote by remember(quote) { mutableStateOf(quote) }
-    var draftAuthor by remember(author) { mutableStateOf(author) }
     Surface(
         modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp).fillMaxWidth(),
         shape = shape,
@@ -132,45 +132,34 @@ private fun QuoteCard(quote: String, author: String, onSave: (String?, String?) 
         Column(
             Modifier.background(Brush.verticalGradient(listOf(skin.slate, skin.night))).padding(18.dp),
         ) {
-            Row(verticalAlignment = Alignment.Top) {
+            Text("QUOTE OF THE DAY", color = skin.cardLabel, fontSize = 10.sp, letterSpacing = 1.8.sp)
+            Row(
+                Modifier.padding(top = 8.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
                 Text("“", style = serif(40), color = Ice, lineHeight = 42.sp)
-                Text(quote, Modifier.weight(1f).padding(start = 8.dp, top = 4.dp), style = serif(20), lineHeight = 27.sp)
-                TextButton(onClick = { draftQuote = quote; draftAuthor = author; editing = true }) { Text("Edit") }
+                Text(
+                    quote.text,
+                    Modifier.weight(1f).padding(start = 8.dp, top = 4.dp),
+                    style = serif(20),
+                    lineHeight = 27.sp,
+                )
             }
-            Text(author, Modifier.align(Alignment.End).padding(top = 10.dp), color = skin.cardLabel, fontSize = 13.sp)
+            Text(
+                quote.author,
+                Modifier.align(Alignment.End).padding(top = 10.dp),
+                color = skin.cardLabel,
+                fontSize = 13.sp,
+            )
+            if (quote.source.isNotBlank() && quote.source != "Original reflection") {
+                Text(
+                    quote.source,
+                    Modifier.align(Alignment.End).padding(top = 3.dp),
+                    color = skin.cardMuted,
+                    fontSize = 10.sp,
+                )
+            }
         }
-    }
-    if (editing) {
-        AlertDialog(
-            onDismissRequest = { editing = false },
-            title = { Text("Edit featured quote") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
-                        draftQuote, { draftQuote = it }, modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Quote") }, minLines = 3, maxLines = 6,
-                    )
-                    OutlinedTextField(
-                        draftAuthor, { draftAuthor = it }, modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Author") }, singleLine = true,
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (draftQuote.isNotBlank()) {
-                        onSave(draftQuote.trim(), draftAuthor.trim())
-                        editing = false
-                    }
-                }, enabled = draftQuote.isNotBlank()) { Text("Save") }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = { onSave(null, null); editing = false }) { Text("Restore default") }
-                    TextButton(onClick = { editing = false }) { Text("Cancel") }
-                }
-            },
-        )
     }
 }
 
@@ -221,12 +210,17 @@ fun HomeScreen(
         }
     }
     val recent = remember(albums) { albums.sortedByDescending { it.added }.take(3) }
-    val quotePrefs = remember(context) { context.getSharedPreferences("bastet", Context.MODE_PRIVATE) }
-    var customQuote by remember(context) { mutableStateOf(quotePrefs.getString("homeQuote", null)) }
-    var customQuoteAuthor by remember(context) { mutableStateOf(quotePrefs.getString("homeQuoteAuthor", null)) }
-    val defaultQuote = quoteOfTheDay()
-    val quote = customQuote ?: defaultQuote.first
-    val author = customQuoteAuthor ?: defaultQuote.second
+    var quoteDate by remember { mutableStateOf(LocalDate.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val now = ZonedDateTime.now()
+            val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
+            val waitMs = (nextMidnight.toInstant().toEpochMilli() - System.currentTimeMillis()).coerceAtLeast(1_000L)
+            delay(waitMs)
+            quoteDate = LocalDate.now()
+        }
+    }
+    val quote = remember(quoteDate) { quoteOfTheDay(quoteDate) }
     val daily = rememberAlbumOfTheDay(albums)
     val search = query.trim()
     val bands = remember(library, search) {
@@ -283,14 +277,7 @@ fun HomeScreen(
             homeSectionOrder.filter { it in visibleHomeSections }.forEach { section ->
                 when (section) {
                     "quote" -> item(key = "home_quote") {
-                        QuoteCard(quote, author) { text, byline ->
-                            customQuote = text
-                            customQuoteAuthor = byline
-                            quotePrefs.edit().apply {
-                                if (text == null) remove("homeQuote") else putString("homeQuote", text)
-                                if (byline == null) remove("homeQuoteAuthor") else putString("homeQuoteAuthor", byline)
-                            }.apply()
-                        }
+                        QuoteCard(quote)
                     }
                     "album_of_day" -> if (daily != null) item(key = "home_album_of_day") {
                         Row(
