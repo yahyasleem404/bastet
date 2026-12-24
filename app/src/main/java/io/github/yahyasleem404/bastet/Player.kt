@@ -215,9 +215,7 @@ fun NowPlaying(
                 IconButton(onClick = openQueue) {
                     Icon(painterResource(R.drawable.ic_queue), contentDescription = "Queue", tint = Ice)
                 }
-                IconButton(onClick = { /* Sleep timer controls are opened from the sleep icon. */ }) {
-                    Text("Z Z Z", color = Ice, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
-                }
+                SleepButton()
                 IconButton(onClick = {
                     val panel = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
                         .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, PlaybackService.audioSession)
