@@ -50,7 +50,7 @@ fun ArtistsScreen(
                         Modifier.fillMaxWidth().clickable { open(band.name) }.padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Cover(band.albums.last().id, Modifier.width(48.dp))
+                        Cover(band.albums.last().id, Modifier.width(48.dp), requestedSize = 144)
                         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                             Text(band.name, style = serif(21), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             NoteButton(collection.data.notes["artist:${band.name}"].orEmpty()) {
