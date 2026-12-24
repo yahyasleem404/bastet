@@ -169,7 +169,9 @@ fun BandScreen(
     TileGrid(rememberLazyGridState()) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
-                Cover(discography.lastOrNull()?.id ?: return@item, Modifier.padding(top = 16.dp).fillMaxWidth(0.7f).align(Alignment.CenterHorizontally))
+                discography.lastOrNull()?.let { album ->
+                    Cover(album.id, Modifier.padding(top = 16.dp).fillMaxWidth(0.7f).align(Alignment.CenterHorizontally))
+                }
                 Header(band.name, "${count(band.albums.size, "album")} · ${count(tracks.size, "track")} · $minutes min$span", "ARTIST");
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
