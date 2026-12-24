@@ -187,10 +187,10 @@ private fun Featured(album: Album, track: Track, onClick: () -> Unit) {
         if (skin.id == "vinyl") {
             Box(Modifier.size(96.dp).clip(CircleShape).background(Color(0xFF111111)), Alignment.Center) {
                 Box(Modifier.size(80.dp).border(1.dp, Color(0xFF2A2A2A), CircleShape))
-                Cover(album.id, Modifier.width(50.dp).clip(CircleShape))
+                Cover(album.id, Modifier.width(50.dp).clip(CircleShape), requestedSize = 144)
             }
         } else {
-            Cover(album.id, Modifier.width(92.dp))
+            Cover(album.id, Modifier.width(92.dp), requestedSize = 192)
         }
         Column(Modifier.padding(start = 14.dp)) {
             Text(skin.continueLabel, color = skin.cardLabel, fontSize = 12.sp)
@@ -299,7 +299,7 @@ fun HomeScreen(
                                 .clickable { openAlbum(daily) }.padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Cover(daily.id, Modifier.width(72.dp))
+                            Cover(daily.id, Modifier.width(72.dp), requestedSize = 192)
                             Column(Modifier.padding(start = 14.dp)) {
                                 Text("Album of the day", color = skin.cardLabel, fontSize = 12.sp)
                                 Text(daily.title, style = serif(20), color = skin.onCard, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -343,7 +343,7 @@ fun HomeScreen(
                                     Modifier.width(96.dp).clickable { openBand(artist.name) },
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                 ) {
-                                    Cover(artist.albums.last().id, Modifier.width(76.dp))
+                                    Cover(artist.albums.last().id, Modifier.width(76.dp), requestedSize = 192)
                                     Text(
                                         artist.name,
                                         Modifier.padding(top = 6.dp),
