@@ -1,8 +1,6 @@
 package io.github.yahyasleem404.bastet
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.util.Size
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.MaterialTheme
@@ -18,8 +16,7 @@ import kotlinx.coroutines.withContext
 data class Tint(val accent: Color, val wash: Color)
 
 private fun tintOf(context: Context, albumId: Long): Tint? = runCatching {
-    val art = context.contentResolver.loadThumbnail(albumArt(albumId), Size(160, 160), null)
-        .copy(Bitmap.Config.ARGB_8888, false)
+    val art = ArtworkCache.load(context, albumArt(albumId), 160)
     val palette = Palette.from(art).generate()
     val swatch = palette.vibrantSwatch ?: palette.lightVibrantSwatch
         ?: palette.darkVibrantSwatch ?: palette.dominantSwatch
