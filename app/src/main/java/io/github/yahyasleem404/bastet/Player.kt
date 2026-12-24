@@ -73,6 +73,7 @@ fun rememberNow(player: Player): Now {
 private fun toggle(player: Player, playing: Boolean) {
     if (playing) player.pause() else {
         if (player.playbackState == Player.STATE_ENDED) player.seekTo(0, 0L)
+        if (player.playbackState == Player.STATE_IDLE) player.prepare()
         player.play()
     }
 }
@@ -85,8 +86,7 @@ private fun Control(@DrawableRes icon: Int, label: String, active: Boolean = fal
 }
 
 @Composable
-fun MiniPlayer(player: Player, expand: () -> Unit) {
-    val now = rememberNow(player)
+fun MiniPlayer(player: Player, now: Now, expand: () -> Unit) {
     if (now.title.isEmpty()) return
     val tint = rememberTint(now.albumId)
     Surface(
@@ -102,7 +102,7 @@ fun MiniPlayer(player: Player, expand: () -> Unit) {
                 .padding(start = 10.dp, end = 5.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            now.albumId?.let { Cover(it, Modifier.width(48.dp)) }
+            now.albumId?.let { Cover(it, Modifier.width(48.dp), requestedSize = 144) }
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(now.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp, color = Snow)
                 Text(now.artist, maxLines = 1, color = Mist, fontSize = 11.sp)
@@ -117,32 +117,41 @@ fun MiniPlayer(player: Player, expand: () -> Unit) {
 
 @Composable
 fun NowPlaying(
-    player: Player, collection: CollectionStore, close: () -> Unit, openArtist: (String) -> Unit,
+    player: Player, now: Now, collection: CollectionStore, close: () -> Unit, openArtist: (String) -> Unit, openQueue: () -> Unit,
 ) {
-    val now = rememberNow(player)
     val isPodcast = player.currentMediaItem?.mediaId?.startsWith("podcast:") == true
     var speed by remember(player) { mutableFloatStateOf(player.playbackParameters.speed) }
-    var position by remember { mutableLongStateOf(player.currentPosition) }
-    var duration by remember { mutableLongStateOf(0L) }
-    var dragging by remember { mutableStateOf<Float?>(null) }
     val podcastMetadata = player.currentMediaItem?.mediaMetadata?.extras
     val podcastShowTitle = podcastMetadata?.getString("bastet.podcast.showTitle").orEmpty()
     val podcastDescription = podcastMetadata?.getString("bastet.podcast.description").orEmpty().let { android.text.Html.fromHtml(it, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim() }
     val podcastImage = podcastMetadata?.getString("bastet.podcast.image").orEmpty()
     val chaptersUrl = podcastMetadata?.getString("bastet.podcast.chaptersUrl").orEmpty()
     var chaptersExpanded by rememberSaveable(chaptersUrl) { mutableStateOf(false) }
+    var showSongInfo by rememberSaveable(now.trackId) { mutableStateOf(false) }
+    val mediaMetadata = player.mediaMetadata
+    val infoItems = buildList {
+        add("Title" to now.title)
+        if (now.artist.isNotBlank()) add("Artist" to now.artist)
+        if (mediaMetadata.albumTitle?.toString().orEmpty().isNotBlank()) {
+            add("Album" to mediaMetadata.albumTitle.toString())
+        }
+        if (mediaMetadata.albumArtist?.toString().orEmpty().isNotBlank()) {
+            add("Album artist" to mediaMetadata.albumArtist.toString())
+        }
+        if (mediaMetadata.genre?.toString().orEmpty().isNotBlank()) {
+            add("Genre" to mediaMetadata.genre.toString())
+        }
+        mediaMetadata.trackNumber?.takeIf { it > 0 }?.let { add("Track number" to it.toString()) }
+        mediaMetadata.discNumber?.takeIf { it > 0 }?.let { add("Disc number" to it.toString()) }
+        (mediaMetadata.recordingYear ?: mediaMetadata.releaseYear)?.takeIf { it > 0 }
+            ?.let { add("Year" to it.toString()) }
+        player.duration.takeIf { it > 0L }?.let { add("Duration" to clock(it)) }
+        if (isPodcast && podcastShowTitle.isNotBlank()) add("Podcast" to podcastShowTitle)
+    }
     val chapters by produceState<List<PodcastChapter>>(emptyList(), chaptersUrl) {
         value = emptyList()
         if (chaptersUrl.isNotBlank()) value = try { fetchPodcastChapters(chaptersUrl) } catch (_: Exception) { emptyList() }
     }
-    LaunchedEffect(player) {
-        while (true) {
-            position = player.currentPosition
-            duration = player.duration.coerceAtLeast(0)
-            delay(500)
-        }
-    }
-
     val tint = rememberTint(now.albumId)
 
     Tinted(tint) {
@@ -151,12 +160,51 @@ fun NowPlaying(
                 .verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            if (showSongInfo) {
+                AlertDialog(
+                    onDismissRequest = { showSongInfo = false },
+                    title = { Text(if (isPodcast) "Episode information" else "Song information", style = serif(24)) },
+                    text = {
+                        Column(
+                            Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            infoItems.forEach { (label, value) ->
+                                Column {
+                                    Text(label.uppercase(), color = Mist, fontSize = 10.sp, letterSpacing = 1.sp)
+                                    Text(value, color = Snow, fontSize = 14.sp)
+                                }
+                            }
+                            if (isPodcast && podcastDescription.isNotBlank()) {
+                                HorizontalDivider(color = Line)
+                                Text("EPISODE DESCRIPTION", color = Mist, fontSize = 10.sp, letterSpacing = 1.sp)
+                                Text(podcastDescription, color = Snow, fontSize = 13.sp, lineHeight = 19.sp)
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { showSongInfo = false }) { Text("Close") }
+                    },
+                )
+            }
             val context = LocalContext.current
             val equalizer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = close) { Text("Close") }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = close) {
+                    Icon(painterResource(R.drawable.ic_close), contentDescription = "Close player", tint = Ice)
+                }
+                IconButton(onClick = { showSongInfo = true }) {
+                    Text("ⓘ", color = Ice, fontSize = 25.sp, lineHeight = 25.sp)
+                }
+                IconButton(onClick = openQueue) {
+                    Icon(painterResource(R.drawable.ic_queue), contentDescription = "Queue", tint = Ice)
+                }
                 SleepButton()
-                TextButton(onClick = {
+                IconButton(onClick = {
                     val panel = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
                         .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, PlaybackService.audioSession)
                         .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
@@ -165,7 +213,9 @@ fun NowPlaying(
                     } catch (e: ActivityNotFoundException) {
                         Toast.makeText(context, "This phone has no system equalizer", Toast.LENGTH_SHORT).show()
                     }
-                }) { Text("Equalizer") }
+                }) {
+                    Icon(painterResource(R.drawable.ic_equalizer), contentDescription = "Equalizer", tint = Ice)
+                }
             }
             val lyrics by produceState<String?>(null, now.trackId) {
                 value = null
@@ -188,7 +238,7 @@ fun NowPlaying(
                     loading = { CircularProgressIndicator(color = tint.accent) },
                     error = { Text("Podcast", color = Mist) })
             } else {
-                now.albumId?.let { Cover(it, Modifier.padding(vertical = 24.dp).fillMaxWidth(.88f), requestedSize = 1600) }
+                now.albumId?.let { Cover(it, Modifier.padding(vertical = 24.dp).fillMaxWidth(.88f), requestedSize = 720) }
             }
             if (words != null) {
                 TextButton(onClick = { showLyrics = !showLyrics }) { Text(if (showLyrics) "Show cover" else "Lyrics") }
@@ -210,20 +260,8 @@ fun NowPlaying(
                     }
                 }
                 if (chapters.isNotEmpty()) {
-                    val activeChapter = chapters.indexOfLast { it.startTime * 1000L <= position }
-                    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                        TextButton(onClick = { chaptersExpanded = !chaptersExpanded }, modifier = Modifier.fillMaxWidth()) {
-                            Text((if (chaptersExpanded) "⌄  Chapters (" else "›  Chapters (") + chapters.size + ")")
-                        }
-                        if (chaptersExpanded) {
-                            chapters.forEach { chapter ->
-                                Row(Modifier.fillMaxWidth().clickable { player.seekTo(chapter.startTime * 1000L) }.padding(vertical = 9.dp, horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(String.format(java.util.Locale.US, "%d:%02d", chapter.startTime / 60, chapter.startTime % 60), color = tint.accent, fontSize = 11.sp, modifier = Modifier.width(48.dp))
-                                    Text(chapter.title, Modifier.weight(1f), color = if (chapters.indexOf(chapter) == activeChapter) tint.accent else Snow, fontSize = 13.sp, fontWeight = if (chapters.indexOf(chapter) == activeChapter) FontWeight.Bold else FontWeight.Medium)
-                                }
-                                HorizontalDivider(color = tint.accent.copy(alpha = .14f))
-                            }
-                        }
+                    PodcastChapters(chapters, player, tint.accent, chaptersExpanded) {
+                        chaptersExpanded = it
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -234,7 +272,7 @@ fun NowPlaying(
                         player.setPlaybackParameters(PlaybackParameters(next))
                         speed = next
                     }) { Text(String.format(java.util.Locale.US, "%.2gx", speed)) }
-                    TextButton(onClick = { player.seekTo((player.currentPosition + 30_000L).coerceAtMost(duration.takeIf { it > 0 } ?: Long.MAX_VALUE)) }) { Text("+30s") }
+                    TextButton(onClick = { player.seekTo((player.currentPosition + 30_000L).coerceAtMost(player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE)) }) { Text("+30s") }
                 }
             }
             now.trackId?.let { id ->
@@ -247,33 +285,22 @@ fun NowPlaying(
                 }
             }
 
-            val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
-            Slider(
-                value = dragging ?: fraction,
-                onValueChange = { dragging = it },
-                onValueChangeFinished = {
-                    dragging?.let {
-                        position = (it * duration).toLong()
-                        player.seekTo(position)
-                    }
-                    dragging = null
-                },
-                modifier = Modifier.padding(top = 20.dp),
-            )
-            Row(Modifier.fillMaxWidth()) {
-                Text(clock(dragging?.let { (it * duration).toLong() } ?: position), Modifier.weight(1f), color = Mist, fontSize = 12.sp)
-                Text(clock(duration), color = Mist, fontSize = 12.sp)
-            }
+            PlaybackProgress(player)
 
             Row(
                 Modifier.fillMaxWidth().padding(top = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
             ) {
+                Control(R.drawable.ic_stop, "Stop playback") {
+                    player.stop()
+                    player.clearMediaItems()
+                    close()
+                }
                 Control(R.drawable.ic_shuffle, if (now.shuffle) "Shuffle on" else "Shuffle off", now.shuffle) {
                     player.shuffleModeEnabled = !now.shuffle
                 }
                 Control(R.drawable.ic_prev, "Previous") { player.seekToPrevious() }
-                FilledIconButton(onClick = { toggle(player, now.playing) }, Modifier.size(72.dp)) {
+                FilledIconButton(onClick = { toggle(player, now.playing) }, Modifier.size(64.dp)) {
                     Icon(
                         painterResource(if (now.playing) R.drawable.ic_pause else R.drawable.ic_play),
                         if (now.playing) "Pause" else "Play", Modifier.size(34.dp),
@@ -290,6 +317,85 @@ fun NowPlaying(
                 }
             }
             if (now.repeat == Player.REPEAT_MODE_ONE) Text("Repeating this song", color = tint.accent, fontSize = 12.sp)
+        }
+    }
+}
+
+
+@Composable
+private fun PlaybackProgress(player: Player) {
+    var position by remember(player) { mutableLongStateOf(player.currentPosition.coerceAtLeast(0L)) }
+    var duration by remember(player) { mutableLongStateOf(player.duration.coerceAtLeast(0L)) }
+    var dragging by remember(player) { mutableStateOf<Float?>(null) }
+
+    LaunchedEffect(player) {
+        while (true) {
+            if (dragging == null) position = player.currentPosition.coerceAtLeast(0L)
+            duration = player.duration.coerceAtLeast(0L)
+            delay(500)
+        }
+    }
+
+    val fraction = if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    Slider(
+        value = dragging ?: fraction,
+        onValueChange = { dragging = it },
+        onValueChangeFinished = {
+            dragging?.let { player.seekTo((it * duration).toLong()) }
+            dragging = null
+        },
+        modifier = Modifier.padding(top = 20.dp),
+    )
+    Row(Modifier.fillMaxWidth()) {
+        Text(
+            clock(dragging?.let { (it * duration).toLong() } ?: position),
+            Modifier.weight(1f), color = Mist, fontSize = 12.sp,
+        )
+        Text(clock(duration), color = Mist, fontSize = 12.sp)
+    }
+}
+
+
+@Composable
+private fun PodcastChapters(
+    chapters: List<PodcastChapter>,
+    player: Player,
+    accent: Color,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+) {
+    var position by remember(player) { mutableLongStateOf(player.currentPosition.coerceAtLeast(0L)) }
+    LaunchedEffect(player) {
+        while (true) {
+            position = player.currentPosition.coerceAtLeast(0L)
+            delay(500)
+        }
+    }
+    val activeChapter = chapters.indexOfLast { it.startTime * 1000L <= position }
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        TextButton(onClick = { onExpandedChange(!expanded) }, modifier = Modifier.fillMaxWidth()) {
+            Text((if (expanded) "⌄  Chapters (" else "›  Chapters (") + chapters.size + ")")
+        }
+        if (expanded) {
+            chapters.forEachIndexed { index, chapter ->
+                val active = index == activeChapter
+                Row(
+                    Modifier.fillMaxWidth().clickable { player.seekTo(chapter.startTime * 1000L) }
+                        .padding(vertical = 9.dp, horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        String.format(java.util.Locale.US, "%d:%02d", chapter.startTime / 60, chapter.startTime % 60),
+                        color = accent, fontSize = 11.sp, modifier = Modifier.width(48.dp),
+                    )
+                    Text(
+                        chapter.title, Modifier.weight(1f),
+                        color = if (active) accent else Snow, fontSize = 13.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    )
+                }
+                HorizontalDivider(color = accent.copy(alpha = .14f))
+            }
         }
     }
 }

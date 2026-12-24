@@ -10,6 +10,8 @@ import androidx.media3.common.util.BitmapLoader
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import java.util.concurrent.Callable
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 
 /**
@@ -23,16 +25,34 @@ object ArtworkCache {
     ) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
     }
+    private val loading = ConcurrentHashMap<String, CountDownLatch>()
 
-    @Synchronized
     fun load(context: Context, uri: Uri, size: Int): Bitmap {
         val key = "$uri@$size"
         cache.get(key)?.let { if (!it.isRecycled) return it }
-        val bitmap = context.applicationContext.contentResolver.loadThumbnail(
-            uri, Size(size, size), null
-        )
-        cache.put(key, bitmap)
-        return bitmap
+        val existing = loading[key]
+        if (existing != null) {
+            existing.await()
+            cache.get(key)?.let { if (!it.isRecycled) return it }
+        }
+
+        val created = CountDownLatch(1)
+        val owner = loading.putIfAbsent(key, created) ?: created
+        if (owner !== created) {
+            owner.await()
+            cache.get(key)?.let { if (!it.isRecycled) return it }
+        }
+
+        try {
+            val bitmap = context.applicationContext.contentResolver.loadThumbnail(
+                uri, Size(size, size), null
+            )
+            cache.put(key, bitmap)
+            return bitmap
+        } finally {
+            loading.remove(key, created)
+            created.countDown()
+        }
     }
 }
 

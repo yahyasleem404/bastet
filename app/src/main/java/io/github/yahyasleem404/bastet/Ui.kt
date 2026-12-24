@@ -2,7 +2,6 @@ package io.github.yahyasleem404.bastet
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -30,40 +29,75 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 
-private data class TabItem(val label: String, val icon: Int)
+private data class TabItem(val id: String, val label: String, val icon: Int)
 
 private val tabs = listOf(
-    TabItem("Home", R.drawable.ic_home),
-    TabItem("Artists", R.drawable.ic_artists),
-    TabItem("Albums", R.drawable.ic_albums),
-    TabItem("Favorites", R.drawable.ic_favorite),
-    TabItem("Playlists", R.drawable.ic_playlist),
-    TabItem("Settings", R.drawable.ic_settings),
-    TabItem("Podcasts", R.drawable.ic_podcast),
+    TabItem("home", "Home", R.drawable.ic_home),
+    TabItem("tracks", "Tracks", R.drawable.ic_tracks),
+    TabItem("artists", "Artists", R.drawable.ic_artists),
+    TabItem("albums", "Albums", R.drawable.ic_albums),
+    TabItem("favorites", "Favorites", R.drawable.ic_favorite),
+    TabItem("playlists", "Playlists", R.drawable.ic_playlist),
+    TabItem("podcasts", "Podcasts", R.drawable.ic_podcast),
 )
+
+private val defaultNavigationOrder = tabs.map { it.id }
 
 @Composable
 fun BastetApp(
     library: List<Band>?, tracks: List<Track>, folders: Set<String>, allowed: Boolean, player: Player?,
     onFolders: (Set<String>) -> Unit, onAllow: () -> Unit, onPlay: (List<Track>, Int, Boolean) -> Unit,
     openPlayer: Boolean, onPlayerOpened: () -> Unit, name: String, onName: (String) -> Unit,
+    podcastsEnabled: Boolean, onPodcastsEnabled: (Boolean) -> Unit,
+    navigationOrder: List<String>, visibleNavigationTabs: Set<String>,
+    onNavigationChange: (List<String>, Set<String>) -> Unit,
+    homeSectionOrder: List<String>, visibleHomeSections: Set<String>,
+    onHomeSectionsChange: (List<String>, Set<String>) -> Unit,
     onPlayPodcast: (PodcastEpisode) -> Unit,
 ) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable(key = "selected_navigation_destination") { mutableStateOf("home") }
     var bandName by rememberSaveable { mutableStateOf<String?>(null) }
     var albumId by rememberSaveable { mutableStateOf<Long?>(null) }
     var choosing by rememberSaveable { mutableStateOf(false) }
     var recap by rememberSaveable { mutableStateOf(false) }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var playingOpen by rememberSaveable { mutableStateOf(false) }
+    var queueOpen by rememberSaveable { mutableStateOf(false) }
     var sort by rememberSaveable { mutableIntStateOf(0) }
+    var trackSort by rememberSaveable { mutableIntStateOf(0) }
+    var trackQuery by rememberSaveable { mutableStateOf("") }
     val artistsState = rememberLazyListState()
     val homeState = rememberLazyListState()
     var query by rememberSaveable { mutableStateOf("") }
     val albumsState = rememberLazyGridState()
     val collection = rememberCollectionStore()
+    val now = player?.let { rememberNow(it) }
+    val allTracks = remember(library) { library?.flatMap { it.tracks }.orEmpty() }
 
     val band = library?.find { it.name == bandName }
     val album = band?.albums?.find { it.id == albumId }
+
+    val orderedTabs = remember(navigationOrder) {
+        (navigationOrder.filter { id -> tabs.any { it.id == id } } +
+            defaultNavigationOrder.filterNot { it in navigationOrder }).distinct()
+            .mapNotNull { id -> tabs.find { it.id == id } }
+    }
+    val availableTabs = remember(orderedTabs, visibleNavigationTabs, podcastsEnabled) {
+        orderedTabs.filter { item ->
+            (item.id == "home" || item.id in visibleNavigationTabs) &&
+                (item.id != "podcasts" || podcastsEnabled)
+        }
+    }
+
+    val defaultHomeSectionOrder = listOf("quote", "album_of_day", "continue_listening", "recently_added", "wrapped", "favorite_artists")
+    val orderedHomeSections = remember(homeSectionOrder) {
+        (homeSectionOrder.filter { it in defaultHomeSectionOrder } +
+            defaultHomeSectionOrder.filterNot { it in homeSectionOrder }).distinct()
+    }
+
+    LaunchedEffect(podcastsEnabled, visibleNavigationTabs, navigationOrder) {
+        if (tab !in availableTabs.map { it.id }) tab = "home"
+    }
 
     LaunchedEffect(openPlayer) {
         if (openPlayer) {
@@ -74,18 +108,20 @@ fun BastetApp(
 
     fun back() {
         when {
+            queueOpen -> queueOpen = false
             playingOpen -> playingOpen = false
             choosing -> choosing = false
             recap -> recap = false
+            settingsOpen -> settingsOpen = false
             albumId != null -> {
                 albumId = null
-                if (tab != 1) bandName = null
+                if (tab != "artists") bandName = null
             }
             else -> bandName = null
         }
     }
-    BackHandler(enabled = playingOpen || choosing || recap || bandName != null || tab != 0) {
-        if (!playingOpen && !choosing && !recap && bandName == null) tab = 0 else back()
+    BackHandler(enabled = queueOpen || playingOpen || choosing || recap || settingsOpen || bandName != null || tab != "home") {
+        if (!playingOpen && !choosing && !recap && !settingsOpen && bandName == null) tab = "home" else back()
     }
 
     val scheme = darkColorScheme(
@@ -93,46 +129,63 @@ fun BastetApp(
         onSurface = Snow, onSurfaceVariant = Mist, outline = Mist, surfaceContainerHighest = Slate,
     )
     MaterialTheme(colorScheme = scheme) {
-        val tint = rememberTint(player?.let { rememberNow(it).albumId })
+        val tint = rememberTint(now?.albumId)
         Tinted(tint) {
             Surface(Modifier.fillMaxSize().uiSoundEffects(), color = Night, contentColor = Snow) {
-                Column(Modifier.background(Brush.verticalGradient(listOf(tint.wash, Night))).safeDrawingPadding().animateContentSize()) {
+                Column(Modifier.background(Brush.verticalGradient(listOf(tint.wash, Night))).safeDrawingPadding()) {
                     if (playingOpen && player != null) {
-                        NowPlaying(
-                            player, collection,
-                            close = { playingOpen = false },
-                            openArtist = {
-                                playingOpen = false
-                                recap = false
-                                bandName = it
-                                albumId = null
-                            },
-                        )
+                        if (queueOpen) {
+                            QueueScreen(player) { queueOpen = false }
+                        } else if (now != null) {
+                            NowPlaying(
+                                player, now, collection,
+                                close = { playingOpen = false },
+                                openQueue = { queueOpen = true },
+                                openArtist = {
+                                    playingOpen = false
+                                    recap = false
+                                    bandName = it
+                                    albumId = null
+                                },
+                            )
+                        }
                         return@Column
+                    }
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+                        IconButton(onClick = { settingsOpen = !settingsOpen; bandName = null; albumId = null; choosing = false; recap = false }) {
+                            Icon(painter = painterResource(R.drawable.ic_settings), contentDescription = "Settings", tint = if (settingsOpen) Ice else Mist)
+                        }
                     }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when {
-                            tab == 6 -> PodcastsScreen(onPlayPodcast)
+                            settingsOpen -> SettingsScreen(
+                                name, onName, folders.size, tracks, podcastsEnabled, onPodcastsEnabled,
+                                orderedTabs.map { it.id }, visibleNavigationTabs, onNavigationChange,
+                                orderedHomeSections, visibleHomeSections, onHomeSectionsChange,
+                                { choosing = true },
+                            ) { recap = true }
+                            tab == "podcasts" && podcastsEnabled -> PodcastsScreen(onPlayPodcast)
                             !allowed -> Message("Bastet needs access to your music files.", "Allow access", onAllow)
                             library == null -> LoadingShelf()
                             choosing -> FoldersScreen(tracks, folders, onFolders) { choosing = false }
                             recap -> RecapScreen { recap = false }
-                            tab == 5 -> SettingsScreen(name, onName, folders.size, tracks, { choosing = true }) { recap = true }
                             library.isEmpty() -> Message("No music found here.", "Choose folders") { choosing = true }
-                            album != null -> AlbumScreen(album, onPlay, collection)
+                            album != null -> AlbumScreen(album, onPlay, collection, player)
                             band != null -> BandScreen(band, onPlay, collection) { albumId = it }
-                            tab == 0 -> HomeScreen(
-                                library, name, player?.let { rememberNow(it).trackId }, homeState, collection,
+                            tab == "home" -> HomeScreen(
+                                library, name, now?.trackId, homeState, collection,
                                 query, { query = it }, { bandName = it },
                                 { bandName = it.band; albumId = it.id }, onPlay, { recap = true },
+                                orderedHomeSections, visibleHomeSections,
                             )
-                            tab == 2 -> AlbumsScreen(library, albumsState, sort, { sort = it }) {
+                            tab == "tracks" -> TracksScreen(allTracks, trackQuery, { trackQuery = it }, trackSort, { trackSort = it }, collection, onPlay, player)
+                            tab == "albums" -> AlbumsScreen(library, albumsState, sort, { sort = it }) {
                                 bandName = it.band
                                 albumId = it.id
                             }
-                            tab == 3 -> FavoritesScreen(library, tracks, collection, onPlay) { bandName = it }
-                            tab == 4 -> PlaylistsScreen(tracks, collection, onPlay)
-                            else -> ArtistsScreen(library, artistsState, collection) { bandName = it }
+                            tab == "favorites" -> FavoritesScreen(library, tracks, collection, onPlay, { bandName = it }, player)
+                            tab == "playlists" -> PlaylistsScreen(tracks, collection, onPlay, player)
+                            tab == "artists" -> ArtistsScreen(library, artistsState, collection) { bandName = it }
                         }
                     }
                     AnimatedVisibility(
@@ -140,24 +193,28 @@ fun BastetApp(
                         enter = fadeIn() + slideInVertically { it / 3 },
                         exit = fadeOut() + slideOutVertically { it / 3 },
                     ) {
-                        player?.let { activePlayer -> MiniPlayer(activePlayer) { playingOpen = true } }
+                        player?.let { activePlayer ->
+                            val snapshot = now
+                            if (snapshot != null) MiniPlayer(activePlayer, snapshot) { playingOpen = true }
+                        }
                     }
                     Surface(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
                         shape = RoundedCornerShape(22.dp),
-                        color = Color(0xFF1B1711),
+                        color = Slate,
                         tonalElevation = 0.dp,
                         shadowElevation = 14.dp,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Ice.copy(alpha = .22f)),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Line.copy(alpha = .9f)),
                     ) {
-                        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            tabs.forEachIndexed { index, item ->
-                                val selected = tab == index
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            availableTabs.forEach { item ->
+                                val selected = tab == item.id
                                 Column(
-                                    Modifier.width(46.dp).clip(RoundedCornerShape(16.dp))
-                                        .background(if (selected) Ice.copy(alpha = .13f) else Color.Transparent)
+                                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                                        .background(if (selected) Ice.copy(alpha = .16f) else Color.Transparent)
                                         .clickable {
-                                            tab = index
+                                            if (settingsOpen) settingsOpen = false
+                                            tab = item.id
                                             bandName = null
                                             albumId = null
                                             choosing = false

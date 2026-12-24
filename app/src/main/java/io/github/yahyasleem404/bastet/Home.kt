@@ -114,9 +114,12 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun QuoteCard(quote: String, author: String) {
+private fun QuoteCard(quote: String, author: String, onSave: (String?, String?) -> Unit) {
     val skin = Look.skin
     val shape = RoundedCornerShape(skin.corner + 4.dp)
+    var editing by remember { mutableStateOf(false) }
+    var draftQuote by remember(quote) { mutableStateOf(quote) }
+    var draftAuthor by remember(author) { mutableStateOf(author) }
     Surface(
         modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp).fillMaxWidth(),
         shape = shape,
@@ -129,13 +132,45 @@ private fun QuoteCard(quote: String, author: String) {
         Column(
             Modifier.background(Brush.verticalGradient(listOf(skin.slate, skin.night))).padding(18.dp),
         ) {
-            Text("A thought for the day", color = skin.cardLabel, fontSize = 11.sp)
-            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.Top) {
+            Row(verticalAlignment = Alignment.Top) {
                 Text("“", style = serif(40), color = Ice, lineHeight = 42.sp)
                 Text(quote, Modifier.weight(1f).padding(start = 8.dp, top = 4.dp), style = serif(20), lineHeight = 27.sp)
+                TextButton(onClick = { draftQuote = quote; draftAuthor = author; editing = true }) { Text("Edit") }
             }
             Text(author, Modifier.align(Alignment.End).padding(top = 10.dp), color = skin.cardLabel, fontSize = 13.sp)
         }
+    }
+    if (editing) {
+        AlertDialog(
+            onDismissRequest = { editing = false },
+            title = { Text("Edit featured quote") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        draftQuote, { draftQuote = it }, modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Quote") }, minLines = 3, maxLines = 6,
+                    )
+                    OutlinedTextField(
+                        draftAuthor, { draftAuthor = it }, modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Author") }, singleLine = true,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (draftQuote.isNotBlank()) {
+                        onSave(draftQuote.trim(), draftAuthor.trim())
+                        editing = false
+                    }
+                }, enabled = draftQuote.isNotBlank()) { Text("Save") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { onSave(null, null); editing = false }) { Text("Restore default") }
+                    TextButton(onClick = { editing = false }) { Text("Cancel") }
+                }
+            },
+        )
     }
 }
 
@@ -152,10 +187,10 @@ private fun Featured(album: Album, track: Track, onClick: () -> Unit) {
         if (skin.id == "vinyl") {
             Box(Modifier.size(96.dp).clip(CircleShape).background(Color(0xFF111111)), Alignment.Center) {
                 Box(Modifier.size(80.dp).border(1.dp, Color(0xFF2A2A2A), CircleShape))
-                Cover(album.id, Modifier.width(50.dp).clip(CircleShape))
+                Cover(album.id, Modifier.width(50.dp).clip(CircleShape), requestedSize = 144)
             }
         } else {
-            Cover(album.id, Modifier.width(92.dp))
+            Cover(album.id, Modifier.width(92.dp), requestedSize = 192)
         }
         Column(Modifier.padding(start = 14.dp)) {
             Text(skin.continueLabel, color = skin.cardLabel, fontSize = 12.sp)
@@ -170,7 +205,7 @@ fun HomeScreen(
     library: List<Band>, name: String, playingId: Long?, state: LazyListState, collection: CollectionStore,
     query: String, onQuery: (String) -> Unit,
     openBand: (String) -> Unit, openAlbum: (Album) -> Unit, onPlay: (List<Track>, Int, Boolean) -> Unit,
-    openRecap: () -> Unit,
+    openRecap: () -> Unit, homeSectionOrder: List<String>, visibleHomeSections: Set<String>,
 ) {
     val context = LocalContext.current
     val skin = Look.skin
@@ -180,11 +215,18 @@ fun HomeScreen(
     }
     val lastId = playingId
         ?: context.getSharedPreferences("bastet", Context.MODE_PRIVATE).getLong("lastTrack", -1)
-    val last = albums.firstNotNullOfOrNull { album ->
-        album.tracks.indexOfFirst { it.id == lastId }.takeIf { it >= 0 }?.let { album to it }
+    val last = remember(albums, lastId) {
+        albums.firstNotNullOfOrNull { album ->
+            album.tracks.indexOfFirst { it.id == lastId }.takeIf { it >= 0 }?.let { album to it }
+        }
     }
     val recent = remember(albums) { albums.sortedByDescending { it.added }.take(3) }
-    val (quote, author) = quoteOfTheDay()
+    val quotePrefs = remember(context) { context.getSharedPreferences("bastet", Context.MODE_PRIVATE) }
+    var customQuote by remember(context) { mutableStateOf(quotePrefs.getString("homeQuote", null)) }
+    var customQuoteAuthor by remember(context) { mutableStateOf(quotePrefs.getString("homeQuoteAuthor", null)) }
+    val defaultQuote = quoteOfTheDay()
+    val quote = customQuote ?: defaultQuote.first
+    val author = customQuoteAuthor ?: defaultQuote.second
     val daily = rememberAlbumOfTheDay(albums)
     val search = query.trim()
     val bands = remember(library, search) {
@@ -238,66 +280,79 @@ fun HomeScreen(
                 ResultRow(track.title, "Song · ${album.band}") { onPlay(album.tracks, index, false) }
             }
         } else {
-            item { QuoteCard(quote, author) }
-            if (daily != null) item {
-                Row(
-                    Modifier.padding(horizontal = 24.dp).padding(bottom = 14.dp).fillMaxWidth()
-                        .clip(RoundedCornerShape(skin.corner)).background(skin.card)
-                        .clickable { openAlbum(daily) }.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Cover(daily.id, Modifier.width(72.dp))
-                    Column(Modifier.padding(start = 14.dp)) {
-                        Text("Album of the day", color = skin.cardLabel, fontSize = 12.sp)
-                        Text(daily.title, style = serif(20), color = skin.onCard, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(daily.band, color = skin.cardMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-            if (last != null) item {
-                Featured(last.first, last.first.tracks[last.second]) {
-                    if (playingId != lastId) onPlay(last.first.tracks, last.second, false)
-                    else openAlbum(last.first)
-                }
-            }
-            item {
-                SectionTitle(skin.recentLabel)
-                Row(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    for (i in 0 until 3) {
-                        val album = recent.getOrNull(i)
-                        if (album == null) Spacer(Modifier.weight(1f))
-                        else Column(Modifier.weight(1f).clickable { openAlbum(album) }) {
-                            Cover(album.id, Modifier.fillMaxWidth())
-                            Text(album.title, Modifier.padding(top = 6.dp), style = serif(16), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(album.band, color = Mist, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            homeSectionOrder.filter { it in visibleHomeSections }.forEach { section ->
+                when (section) {
+                    "quote" -> item(key = "home_quote") {
+                        QuoteCard(quote, author) { text, byline ->
+                            customQuote = text
+                            customQuoteAuthor = byline
+                            quotePrefs.edit().apply {
+                                if (text == null) remove("homeQuote") else putString("homeQuote", text)
+                                if (byline == null) remove("homeQuoteAuthor") else putString("homeQuoteAuthor", byline)
+                            }.apply()
                         }
                     }
-                }
-            }
-            item {
-                OutlinedButton(onClick = openRecap, Modifier.padding(horizontal = 24.dp).padding(top = 20.dp).fillMaxWidth()) {
-                    Text("Your Bastet Wrapped")
-                }
-            }
-            if (favoriteArtists.isNotEmpty()) item {
-                SectionTitle("Favorite artists")
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    favoriteArtists.forEach { artist ->
-                        Column(
-                            Modifier.width(96.dp).clickable { openBand(artist.name) },
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                    "album_of_day" -> if (daily != null) item(key = "home_album_of_day") {
+                        Row(
+                            Modifier.padding(horizontal = 24.dp).padding(bottom = 14.dp).fillMaxWidth()
+                                .clip(RoundedCornerShape(skin.corner)).background(skin.card)
+                                .clickable { openAlbum(daily) }.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Cover(artist.albums.last().id, Modifier.width(76.dp))
-                            Text(
-                                artist.name,
-                                Modifier.padding(top = 6.dp),
-                                style = serif(15),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            Cover(daily.id, Modifier.width(72.dp), requestedSize = 192)
+                            Column(Modifier.padding(start = 14.dp)) {
+                                Text("Album of the day", color = skin.cardLabel, fontSize = 12.sp)
+                                Text(daily.title, style = serif(20), color = skin.onCard, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(daily.band, color = skin.cardMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                    "continue_listening" -> if (last != null) item(key = "home_continue_listening") {
+                        Featured(last.first, last.first.tracks[last.second]) {
+                            if (playingId != lastId) onPlay(last.first.tracks, last.second, false)
+                            else openAlbum(last.first)
+                        }
+                    }
+                    "recently_added" -> item(key = "home_recently_added") {
+                        SectionTitle(skin.recentLabel)
+                        Row(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            for (i in 0 until 3) {
+                                val album = recent.getOrNull(i)
+                                if (album == null) Spacer(Modifier.weight(1f))
+                                else Column(Modifier.weight(1f).clickable { openAlbum(album) }) {
+                                    Cover(album.id, Modifier.fillMaxWidth())
+                                    Text(album.title, Modifier.padding(top = 6.dp), style = serif(16), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(album.band, color = Mist, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                    "wrapped" -> item(key = "home_wrapped") {
+                        OutlinedButton(onClick = openRecap, Modifier.padding(horizontal = 24.dp).padding(top = 20.dp).fillMaxWidth()) {
+                            Text("Your Bastet Wrapped")
+                        }
+                    }
+                    "favorite_artists" -> if (favoriteArtists.isNotEmpty()) item(key = "home_favorite_artists") {
+                        SectionTitle("Favorite artists")
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            favoriteArtists.forEach { artist ->
+                                Column(
+                                    Modifier.width(96.dp).clickable { openBand(artist.name) },
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Cover(artist.albums.last().id, Modifier.width(76.dp), requestedSize = 192)
+                                    Text(
+                                        artist.name,
+                                        Modifier.padding(top = 6.dp),
+                                        style = serif(15),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                         }
                     }
                 }

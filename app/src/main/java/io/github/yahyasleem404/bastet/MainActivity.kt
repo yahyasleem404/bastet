@@ -17,6 +17,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.SystemBarStyle
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -98,19 +100,66 @@ class MainActivity : ComponentActivity() {
             var tracks by remember { mutableStateOf<List<Track>?>(null) }
             val prefs = remember { getSharedPreferences("bastet", MODE_PRIVATE) }
             var name by remember { mutableStateOf(prefs.getString("name", "Yahya")!!) }
+            var podcastsEnabled by remember { mutableStateOf(prefs.getBoolean("podcastsEnabled", true)) }
+            val defaultNavigationOrder = listOf("home", "tracks", "artists", "albums", "favorites", "playlists", "podcasts")
+            var navigationOrder by remember {
+                mutableStateOf(
+                    prefs.getString("navigationOrder", defaultNavigationOrder.joinToString(","))!!
+                        .split(",").filter { it.isNotBlank() }
+                )
+            }
+            val defaultVisibleTabs = defaultNavigationOrder.toSet()
+            var visibleNavigationTabs by remember {
+                mutableStateOf(prefs.getStringSet("visibleNavigationTabs", defaultVisibleTabs)!!.toSet())
+            }
+            val defaultHomeSectionOrder = listOf("quote", "album_of_day", "continue_listening", "recently_added", "wrapped", "favorite_artists")
+            var homeSectionOrder by remember {
+                mutableStateOf(
+                    prefs.getString("homeSectionOrder", defaultHomeSectionOrder.joinToString(","))!!
+                        .split(",").filter { it.isNotBlank() }
+                )
+            }
+            var visibleHomeSections by remember {
+                mutableStateOf(prefs.getStringSet("visibleHomeSections", defaultHomeSectionOrder.toSet())!!.toSet())
+            }
             remember {
-                Look.skin = Skins.find { it.id == prefs.getString("skin", null) } ?: GoldenSkin
+                val savedSkinId = prefs.getString("skin", null)
+                val preset = Skins.find { it.id == savedSkinId } ?: GoldenSkin
+                Look.skin = if (savedSkinId == "custom") preset.copy(
+                    id = "custom", label = "Custom palette", about = "Your own color palette",
+                    night = Color(prefs.getInt("skinNight", GoldenSkin.night.toArgb())),
+                    slate = Color(prefs.getInt("skinSlate", GoldenSkin.slate.toArgb())),
+                    line = Color(prefs.getInt("skinLine", GoldenSkin.line.toArgb())),
+                    snow = Color(prefs.getInt("skinSnow", GoldenSkin.snow.toArgb())),
+                    mist = Color(prefs.getInt("skinMist", GoldenSkin.mist.toArgb())),
+                    accent = Color(prefs.getInt("skinAccent", GoldenSkin.accent.toArgb())),
+                    card = Color(prefs.getInt("skinSlate", GoldenSkin.slate.toArgb())),
+                    onCard = Color(prefs.getInt("skinSnow", GoldenSkin.snow.toArgb())),
+                    cardMuted = Color(prefs.getInt("skinMist", GoldenSkin.mist.toArgb())),
+                    cardLabel = Color(prefs.getInt("skinAccent", GoldenSkin.accent.toArgb())),
+                    coverBorder = Color(prefs.getInt("skinAccent", GoldenSkin.accent.toArgb())),
+                ) else preset
                 Look.coverColors = prefs.getBoolean("coverColors", true)
                 Look.uiSounds = prefs.getBoolean("uiSounds", true)
             }
             LaunchedEffect(Look.skin, Look.coverColors, Look.uiSounds) {
                 prefs.edit().putString("skin", Look.skin.id)
+                    .putInt("skinNight", Look.skin.night.toArgb())
+                    .putInt("skinSlate", Look.skin.slate.toArgb())
+                    .putInt("skinLine", Look.skin.line.toArgb())
+                    .putInt("skinSnow", Look.skin.snow.toArgb())
+                    .putInt("skinMist", Look.skin.mist.toArgb())
+                    .putInt("skinAccent", Look.skin.accent.toArgb())
                     .putBoolean("coverColors", Look.coverColors)
                     .putBoolean("uiSounds", Look.uiSounds)
                     .apply()
             }
             var folders by remember { mutableStateOf(prefs.getStringSet("folders", emptySet())!!.toSet()) }
-            val library = remember(tracks, folders) { tracks?.let { buildLibrary(it, folders) } }
+            val library by produceState<List<Band>?>(null, tracks, folders) {
+                value = tracks?.let { source ->
+                    withContext(Dispatchers.Default) { buildLibrary(source, folders) }
+                }
+            }
             LaunchedEffect(Unit) { if (!allowed) ask.launch(wanted) }
             LaunchedEffect(allowed, libraryRevision) {
                 if (allowed) {
@@ -122,6 +171,31 @@ class MainActivity : ComponentActivity() {
             BastetApp(
                 library, tracks.orEmpty(), folders, allowed, player,
                 name = name,
+                podcastsEnabled = podcastsEnabled,
+                onPodcastsEnabled = {
+                    podcastsEnabled = it
+                    prefs.edit().putBoolean("podcastsEnabled", it).apply()
+                },
+                navigationOrder = navigationOrder,
+                visibleNavigationTabs = visibleNavigationTabs,
+                onNavigationChange = { order, visible ->
+                    navigationOrder = order
+                    visibleNavigationTabs = visible
+                    prefs.edit()
+                        .putString("navigationOrder", order.joinToString(","))
+                        .putStringSet("visibleNavigationTabs", visible)
+                        .apply()
+                },
+                homeSectionOrder = homeSectionOrder,
+                visibleHomeSections = visibleHomeSections,
+                onHomeSectionsChange = { order, visible ->
+                    homeSectionOrder = order
+                    visibleHomeSections = visible
+                    prefs.edit()
+                        .putString("homeSectionOrder", order.joinToString(","))
+                        .putStringSet("visibleHomeSections", visible)
+                        .apply()
+                },
                 onName = {
                     name = it
                     prefs.edit().putString("name", it).apply()
@@ -199,14 +273,7 @@ class MainActivity : ComponentActivity() {
 
     private fun play(tracks: List<Track>, start: Int, shuffle: Boolean) {
         val controller = player ?: return
-        val items = tracks.map { t ->
-            MediaItem.Builder()
-                .setMediaId(t.id.toString())
-                .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(t.uri).build())
-                .setMediaMetadata(MediaMetadata.Builder().setTitle(t.title).setArtist(t.artist).setAlbumTitle(t.album).setAlbumArtist(t.band)
-                    .setArtworkUri(albumArt(t.albumId)).build())
-                .build()
-        }
+        val items = tracks.map { it.toMediaItem() }
         controller.shuffleModeEnabled = shuffle
         controller.repeatMode = Player.REPEAT_MODE_OFF
         controller.setMediaItems(items, if (shuffle) items.indices.random() else start, 0L)
