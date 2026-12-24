@@ -215,8 +215,10 @@ fun HomeScreen(
     }
     val lastId = playingId
         ?: context.getSharedPreferences("bastet", Context.MODE_PRIVATE).getLong("lastTrack", -1)
-    val last = albums.firstNotNullOfOrNull { album ->
-        album.tracks.indexOfFirst { it.id == lastId }.takeIf { it >= 0 }?.let { album to it }
+    val last = remember(albums, lastId) {
+        albums.firstNotNullOfOrNull { album ->
+            album.tracks.indexOfFirst { it.id == lastId }.takeIf { it >= 0 }?.let { album to it }
+        }
     }
     val recent = remember(albums) { albums.sortedByDescending { it.added }.take(3) }
     val quotePrefs = remember(context) { context.getSharedPreferences("bastet", Context.MODE_PRIVATE) }
