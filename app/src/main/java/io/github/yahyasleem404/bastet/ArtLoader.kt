@@ -24,7 +24,6 @@ object ArtworkCache {
         override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
     }
 
-    @Synchronized
     fun load(context: Context, uri: Uri, size: Int): Bitmap {
         val key = "$uri@$size"
         cache.get(key)?.let { if (!it.isRecycled) return it }
