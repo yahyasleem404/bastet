@@ -71,6 +71,7 @@ fun BastetApp(
     var query by rememberSaveable { mutableStateOf("") }
     val albumsState = rememberLazyGridState()
     val collection = rememberCollectionStore()
+    val now = player?.let { rememberNow(it) }
 
     val band = library?.find { it.name == bandName }
     val album = band?.albums?.find { it.id == albumId }
@@ -127,7 +128,7 @@ fun BastetApp(
         onSurface = Snow, onSurfaceVariant = Mist, outline = Mist, surfaceContainerHighest = Slate,
     )
     MaterialTheme(colorScheme = scheme) {
-        val tint = rememberTint(player?.let { rememberNow(it).albumId })
+        val tint = rememberTint(now?.albumId)
         Tinted(tint) {
             Surface(Modifier.fillMaxSize().uiSoundEffects(), color = Night, contentColor = Snow) {
                 Column(Modifier.background(Brush.verticalGradient(listOf(tint.wash, Night))).safeDrawingPadding()) {
@@ -169,7 +170,7 @@ fun BastetApp(
                             album != null -> AlbumScreen(album, onPlay, collection, player)
                             band != null -> BandScreen(band, onPlay, collection) { albumId = it }
                             tab == "home" -> HomeScreen(
-                                library, name, player?.let { rememberNow(it).trackId }, homeState, collection,
+                                library, name, now?.trackId, homeState, collection,
                                 query, { query = it }, { bandName = it },
                                 { bandName = it.band; albumId = it.id }, onPlay, { recap = true },
                                 orderedHomeSections, visibleHomeSections,
