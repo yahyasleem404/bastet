@@ -60,8 +60,16 @@ fun buildLibrary(tracks: List<Track>, folders: Set<String>): List<Band> =
         .map { (name, songs) ->
             val albums = songs.groupBy { it.albumId }.map { (id, list) ->
                 val sorted = list.sortedWith(compareBy<Track> { it.number }.thenBy { it.title })
-                Album(id, name, sorted.first().album, sorted.maxOf { it.year }, sorted)
-            }.sortedWith(compareBy<Album> { it.year }.thenBy { it.title })
+                val releaseYear = list.map { it.year }.filter { it > 0 }
+                    .groupingBy { it }.eachCount().entries
+                    .maxWithOrNull(compareBy<Map.Entry<Int, Int>> { it.value }.thenBy { it.key })
+                    ?.key ?: 0
+                Album(id, name, sorted.first().album, releaseYear, sorted)
+            }.sortedWith(
+                compareBy<Album> { it.year == 0 }
+                    .thenBy { it.year }
+                    .thenBy { it.title.lowercase() }
+            )
             Band(name, albums)
         }
         .sortedBy { it.name.lowercase() }
