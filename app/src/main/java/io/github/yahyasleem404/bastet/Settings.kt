@@ -30,7 +30,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -313,7 +312,12 @@ private fun PaletteColorField(label: String, color: Color, onColorChange: (Color
                     }
                     detectTapGestures { choose(it) }
                 }.pointerInput(color) {
-                    detectDragGestures { change, _ -> choose(change.position) }
+                    detectDragGestures { change, _ ->
+                        val dx = change.position.x - size.width / 2f
+                        val dy = change.position.y - size.height / 2f
+                        selectedHue = ((Math.toDegrees(kotlin.math.atan2(dy, dx).toDouble()) + 360.0) % 360.0).toFloat()
+                        onColorChange(Color(android.graphics.Color.HSVToColor(floatArrayOf(selectedHue, hsv[1].coerceAtLeast(.55f), hsv[2].coerceAtLeast(.65f)))))
+                    }
                 }
             ) {
                 drawCircle(brush = Brush.sweepGradient(wheelColors))
