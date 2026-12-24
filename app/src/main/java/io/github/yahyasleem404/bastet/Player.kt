@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import androidx.media3.common.PlaybackParameters
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import coil.compose.SubcomposeAsyncImage
@@ -122,9 +121,6 @@ fun NowPlaying(
     val now = rememberNow(player)
     val isPodcast = player.currentMediaItem?.mediaId?.startsWith("podcast:") == true
     var speed by remember(player) { mutableFloatStateOf(player.playbackParameters.speed) }
-    var position by remember { mutableLongStateOf(player.currentPosition) }
-    var duration by remember { mutableLongStateOf(0L) }
-    var dragging by remember { mutableStateOf<Float?>(null) }
     val podcastMetadata = player.currentMediaItem?.mediaMetadata?.extras
     val podcastShowTitle = podcastMetadata?.getString("bastet.podcast.showTitle").orEmpty()
     val podcastDescription = podcastMetadata?.getString("bastet.podcast.description").orEmpty().let { android.text.Html.fromHtml(it, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim() }
@@ -149,21 +145,13 @@ fun NowPlaying(
         mediaMetadata.discNumber?.takeIf { it > 0 }?.let { add("Disc number" to it.toString()) }
         (mediaMetadata.recordingYear ?: mediaMetadata.releaseYear)?.takeIf { it > 0 }
             ?.let { add("Year" to it.toString()) }
-        if (duration > 0L) add("Duration" to clock(duration))
+        player.duration.takeIf { it > 0L }?.let { add("Duration" to clock(it)) }
         if (isPodcast && podcastShowTitle.isNotBlank()) add("Podcast" to podcastShowTitle)
     }
     val chapters by produceState<List<PodcastChapter>>(emptyList(), chaptersUrl) {
         value = emptyList()
         if (chaptersUrl.isNotBlank()) value = try { fetchPodcastChapters(chaptersUrl) } catch (_: Exception) { emptyList() }
     }
-    LaunchedEffect(player) {
-        while (true) {
-            position = player.currentPosition
-            duration = player.duration.coerceAtLeast(0)
-            delay(500)
-        }
-    }
-
     val tint = rememberTint(now.albumId)
 
     Tinted(tint) {
@@ -250,7 +238,7 @@ fun NowPlaying(
                     loading = { CircularProgressIndicator(color = tint.accent) },
                     error = { Text("Podcast", color = Mist) })
             } else {
-                now.albumId?.let { Cover(it, Modifier.padding(vertical = 24.dp).fillMaxWidth(.88f), requestedSize = 1600) }
+                now.albumId?.let { Cover(it, Modifier.padding(vertical = 24.dp).fillMaxWidth(.88f), requestedSize = 720) }
             }
             if (words != null) {
                 TextButton(onClick = { showLyrics = !showLyrics }) { Text(if (showLyrics) "Show cover" else "Lyrics") }
@@ -272,7 +260,7 @@ fun NowPlaying(
                     }
                 }
                 if (chapters.isNotEmpty()) {
-                    val activeChapter = chapters.indexOfLast { it.startTime * 1000L <= position }
+                    val activeChapter = chapters.indexOfLast { it.startTime * 1000L <= player.currentPosition }
                     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                         TextButton(onClick = { chaptersExpanded = !chaptersExpanded }, modifier = Modifier.fillMaxWidth()) {
                             Text((if (chaptersExpanded) "⌄  Chapters (" else "›  Chapters (") + chapters.size + ")")
@@ -296,7 +284,7 @@ fun NowPlaying(
                         player.setPlaybackParameters(PlaybackParameters(next))
                         speed = next
                     }) { Text(String.format(java.util.Locale.US, "%.2gx", speed)) }
-                    TextButton(onClick = { player.seekTo((player.currentPosition + 30_000L).coerceAtMost(duration.takeIf { it > 0 } ?: Long.MAX_VALUE)) }) { Text("+30s") }
+                    TextButton(onClick = { player.seekTo((player.currentPosition + 30_000L).coerceAtMost(player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE)) }) { Text("+30s") }
                 }
             }
             now.trackId?.let { id ->
@@ -309,23 +297,7 @@ fun NowPlaying(
                 }
             }
 
-            val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
-            Slider(
-                value = dragging ?: fraction,
-                onValueChange = { dragging = it },
-                onValueChangeFinished = {
-                    dragging?.let {
-                        position = (it * duration).toLong()
-                        player.seekTo(position)
-                    }
-                    dragging = null
-                },
-                modifier = Modifier.padding(top = 20.dp),
-            )
-            Row(Modifier.fillMaxWidth()) {
-                Text(clock(dragging?.let { (it * duration).toLong() } ?: position), Modifier.weight(1f), color = Mist, fontSize = 12.sp)
-                Text(clock(duration), color = Mist, fontSize = 12.sp)
-            }
+            PlaybackProgress(player)
 
             Row(
                 Modifier.fillMaxWidth().padding(top = 12.dp),
