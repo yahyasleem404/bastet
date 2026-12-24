@@ -73,6 +73,7 @@ fun rememberNow(player: Player): Now {
 private fun toggle(player: Player, playing: Boolean) {
     if (playing) player.pause() else {
         if (player.playbackState == Player.STATE_ENDED) player.seekTo(0, 0L)
+        if (player.playbackState == Player.STATE_IDLE) player.prepare()
         player.play()
     }
 }
@@ -294,7 +295,6 @@ fun NowPlaying(
             ) {
                 Control(R.drawable.ic_stop, "Stop playback") {
                     player.stop()
-                    player.clearMediaItems()
                 }
                 Control(R.drawable.ic_shuffle, if (now.shuffle) "Shuffle on" else "Shuffle off", now.shuffle) {
                     player.shuffleModeEnabled = !now.shuffle
