@@ -2,6 +2,9 @@ package io.github.yahyasleem404.bastet
 
 import android.os.SystemClock
 import androidx.compose.material3.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.Column
 
@@ -27,8 +30,8 @@ object SleepTimer {
 @Composable
 fun SleepButton() {
     var showing by remember { mutableStateOf(false) }
-    TextButton(onClick = { showing = true }) {
-        Text(if (SleepTimer.mode == SleepMode.OFF) "Sleep" else "Sleep: on")
+    IconButton(onClick = { showing = true }) {
+        Text("Z Z Z", color = Color(0xFFB7D9D5), fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
     if (showing) {
         fun choose(action: () -> Unit) {
