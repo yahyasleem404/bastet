@@ -66,7 +66,18 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onEvents(player: Player, events: Player.Events) {
-                playbackStateStore.save(player)
+                // Progress ticks are not timeline or queue events. Avoid serializing the
+                // entire queue on every position update; the periodic saver and onDestroy
+                // retain reliable restoration without repeating disk work.
+                if (
+                    events.contains(Player.EVENT_TIMELINE_CHANGED) ||
+                    events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) ||
+                    events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED) ||
+                    events.contains(Player.EVENT_PLAY_WHEN_READY_CHANGED) ||
+                    events.contains(Player.EVENT_POSITION_DISCONTINUITY)
+                ) {
+                    playbackStateStore.save(player)
+                }
             }
         })
         stateSaver = object : Runnable {

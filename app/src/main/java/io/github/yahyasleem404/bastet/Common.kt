@@ -2,7 +2,6 @@ package io.github.yahyasleem404.bastet
 
 import android.graphics.Bitmap
 import android.util.Size
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -79,8 +78,7 @@ fun Cover(albumId: Long, modifier: Modifier, requestedSize: Int = 320) {
     val border = Look.skin.coverBorder
     val framed = modifier.aspectRatio(1f).shadow(8.dp, corner).clip(corner)
     val shape = if (border != null) framed.border(2.dp, border, corner) else framed
-    Crossfade(targetState = art, label = "album artwork") { bitmap ->
-        if (bitmap != null) Image(bitmap.asImageBitmap(), null, shape, contentScale = ContentScale.Crop)
-        else Box(shape.background(Line))
-    }
+    val bitmap = art
+    if (bitmap != null) Image(bitmap.asImageBitmap(), null, shape, contentScale = ContentScale.Crop)
+    else Box(shape.background(Line))
 }

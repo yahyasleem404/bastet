@@ -72,6 +72,7 @@ fun BastetApp(
     val albumsState = rememberLazyGridState()
     val collection = rememberCollectionStore()
     val now = player?.let { rememberNow(it) }
+    val allTracks = remember(library) { library?.flatMap { it.tracks }.orEmpty() }
 
     val band = library?.find { it.name == bandName }
     val album = band?.albums?.find { it.id == albumId }
@@ -135,17 +136,19 @@ fun BastetApp(
                     if (playingOpen && player != null) {
                         if (queueOpen) {
                             QueueScreen(player) { queueOpen = false }
-                        } else NowPlaying(
-                            player, collection,
-                            close = { playingOpen = false },
-                            openQueue = { queueOpen = true },
-                            openArtist = {
-                                playingOpen = false
-                                recap = false
-                                bandName = it
-                                albumId = null
-                            },
-                        )
+                        } else if (now != null) {
+                            NowPlaying(
+                                player, now, collection,
+                                close = { playingOpen = false },
+                                openQueue = { queueOpen = true },
+                                openArtist = {
+                                    playingOpen = false
+                                    recap = false
+                                    bandName = it
+                                    albumId = null
+                                },
+                            )
+                        }
                         return@Column
                     }
                     Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
@@ -175,7 +178,7 @@ fun BastetApp(
                                 { bandName = it.band; albumId = it.id }, onPlay, { recap = true },
                                 orderedHomeSections, visibleHomeSections,
                             )
-                            tab == "tracks" -> TracksScreen(library.flatMap { it.tracks }, trackQuery, { trackQuery = it }, trackSort, { trackSort = it }, collection, onPlay, player)
+                            tab == "tracks" -> TracksScreen(allTracks, trackQuery, { trackQuery = it }, trackSort, { trackSort = it }, collection, onPlay, player)
                             tab == "albums" -> AlbumsScreen(library, albumsState, sort, { sort = it }) {
                                 bandName = it.band
                                 albumId = it.id
@@ -190,7 +193,10 @@ fun BastetApp(
                         enter = fadeIn() + slideInVertically { it / 3 },
                         exit = fadeOut() + slideOutVertically { it / 3 },
                     ) {
-                        player?.let { activePlayer -> MiniPlayer(activePlayer) { playingOpen = true } }
+                        player?.let { activePlayer ->
+                            val snapshot = now
+                            if (snapshot != null) MiniPlayer(activePlayer, snapshot) { playingOpen = true }
+                        }
                     }
                     Surface(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),

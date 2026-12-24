@@ -86,8 +86,7 @@ private fun Control(@DrawableRes icon: Int, label: String, active: Boolean = fal
 }
 
 @Composable
-fun MiniPlayer(player: Player, expand: () -> Unit) {
-    val now = rememberNow(player)
+fun MiniPlayer(player: Player, now: Now, expand: () -> Unit) {
     if (now.title.isEmpty()) return
     val tint = rememberTint(now.albumId)
     Surface(
@@ -118,9 +117,8 @@ fun MiniPlayer(player: Player, expand: () -> Unit) {
 
 @Composable
 fun NowPlaying(
-    player: Player, collection: CollectionStore, close: () -> Unit, openArtist: (String) -> Unit, openQueue: () -> Unit,
+    player: Player, now: Now, collection: CollectionStore, close: () -> Unit, openArtist: (String) -> Unit, openQueue: () -> Unit,
 ) {
-    val now = rememberNow(player)
     val isPodcast = player.currentMediaItem?.mediaId?.startsWith("podcast:") == true
     var speed by remember(player) { mutableFloatStateOf(player.playbackParameters.speed) }
     val podcastMetadata = player.currentMediaItem?.mediaMetadata?.extras

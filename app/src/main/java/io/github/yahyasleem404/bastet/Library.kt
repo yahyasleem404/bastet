@@ -18,9 +18,7 @@ data class Album(val id: Long, val band: String, val title: String, val year: In
     val added: Long get() = tracks.maxOf { it.added }
 }
 
-data class Band(val name: String, val albums: List<Album>) {
-    val tracks: List<Track> get() = albums.flatMap { it.tracks }
-}
+data class Band(val name: String, val albums: List<Album>, val tracks: List<Track>)
 
 fun albumArt(albumId: Long): Uri =
     ContentUris.withAppendedId(MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI, albumId)
@@ -70,7 +68,7 @@ fun buildLibrary(tracks: List<Track>, folders: Set<String>): List<Band> =
                     .thenBy { it.year }
                     .thenBy { it.title.lowercase() }
             )
-            Band(name, albums)
+            Band(name, albums, albums.flatMap { it.tracks })
         }
         .sortedBy { it.name.lowercase() }
 
