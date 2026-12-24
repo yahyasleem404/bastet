@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import androidx.media3.common.PlaybackParameters
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import coil.compose.SubcomposeAsyncImage
@@ -325,5 +326,39 @@ fun NowPlaying(
             }
             if (now.repeat == Player.REPEAT_MODE_ONE) Text("Repeating this song", color = tint.accent, fontSize = 12.sp)
         }
+    }
+}
+
+
+@Composable
+private fun PlaybackProgress(player: Player) {
+    var position by remember(player) { mutableLongStateOf(player.currentPosition.coerceAtLeast(0L)) }
+    var duration by remember(player) { mutableLongStateOf(player.duration.coerceAtLeast(0L)) }
+    var dragging by remember(player) { mutableStateOf<Float?>(null) }
+
+    LaunchedEffect(player) {
+        while (true) {
+            if (dragging == null) position = player.currentPosition.coerceAtLeast(0L)
+            duration = player.duration.coerceAtLeast(0L)
+            delay(500)
+        }
+    }
+
+    val fraction = if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    Slider(
+        value = dragging ?: fraction,
+        onValueChange = { dragging = it },
+        onValueChangeFinished = {
+            dragging?.let { player.seekTo((it * duration).toLong()) }
+            dragging = null
+        },
+        modifier = Modifier.padding(top = 20.dp),
+    )
+    Row(Modifier.fillMaxWidth()) {
+        Text(
+            clock(dragging?.let { (it * duration).toLong() } ?: position),
+            Modifier.weight(1f), color = Mist, fontSize = 12.sp,
+        )
+        Text(clock(duration), color = Mist, fontSize = 12.sp)
     }
 }
