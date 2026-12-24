@@ -103,7 +103,7 @@ fun MiniPlayer(player: Player, expand: () -> Unit) {
                 .padding(start = 10.dp, end = 5.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            now.albumId?.let { Cover(it, Modifier.width(48.dp)) }
+            now.albumId?.let { Cover(it, Modifier.width(48.dp), requestedSize = 144) }
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(now.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp, color = Snow)
                 Text(now.artist, maxLines = 1, color = Mist, fontSize = 11.sp)
