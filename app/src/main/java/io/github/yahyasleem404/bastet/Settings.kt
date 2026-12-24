@@ -9,6 +9,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -24,6 +25,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -209,7 +217,7 @@ fun SettingsScreen(
 
         Text("Custom palette", Modifier.padding(top = 20.dp, bottom = 4.dp), style = serif(20))
         Text(
-            "Edit the six core colors with HEX values. Changes apply immediately and are saved automatically.",
+            "Choose a hue on the color wheel or enter an exact HEX value. Changes apply immediately and are saved automatically.",
             color = Mist, fontSize = 12.sp,
         )
         PaletteColorField("Background", Look.skin.night) { color ->
@@ -285,27 +293,55 @@ private fun PaletteColorField(label: String, color: Color, onColorChange: (Color
     var hex by remember(color) {
         mutableStateOf("%06X".format(color.value.toLong() and 0xFFFFFF))
     }
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(34.dp).clip(CircleShape).background(color)
-                .border(1.dp, Mist.copy(alpha = .45f), CircleShape)
-        )
-        OutlinedTextField(
-            value = hex,
-            onValueChange = { input ->
-                val cleaned = input.removePrefix("#")
-                    .filter { it.isDigit() || it.lowercaseChar() in 'a'..'f' }
-                    .take(6).uppercase()
-                hex = cleaned
-                if (cleaned.length == 6) {
-                    runCatching { Color(android.graphics.Color.parseColor("#$cleaned")) }
-                        .onSuccess(onColorChange)
+    val hsv = remember(color) {
+        FloatArray(3).also { android.graphics.Color.colorToHSV(color.toArgb(), it) }
+    }
+    var selectedHue by remember(color) { mutableFloatStateOf(hsv[0]) }
+    val wheelColors = remember {
+        (0..360 step 30).map { Color.hsv(it.toFloat(), 1f, 1f) }
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Canvas(
+                Modifier.size(112.dp).pointerInput(color) {
+                    fun choose(position: Offset) {
+                        val dx = position.x - size.width / 2f
+                        val dy = position.y - size.height / 2f
+                        selectedHue = ((Math.toDegrees(kotlin.math.atan2(dy, dx).toDouble()) + 360.0) % 360.0).toFloat()
+                        onColorChange(Color(android.graphics.Color.HSVToColor(floatArrayOf(selectedHue, hsv[1].coerceAtLeast(.55f), hsv[2].coerceAtLeast(.65f)))))
+                    }
+                    detectTapGestures { choose(it) }
+                }.pointerInput(color) {
+                    detectDragGestures { change, _ -> choose(change.position) }
                 }
-            },
-            modifier = Modifier.weight(1f).padding(start = 12.dp),
-            label = { Text(label) },
-            prefix = { Text("#") },
-            singleLine = true,
-        )
+            ) {
+                drawCircle(brush = Brush.sweepGradient(wheelColors))
+                drawCircle(color = Color.White.copy(alpha = .9f), radius = size.minDimension * .055f,
+                    center = Offset(size.width / 2f + kotlin.math.cos(Math.toRadians(selectedHue.toDouble())).toFloat() * size.minDimension * .39f,
+                        size.height / 2f + kotlin.math.sin(Math.toRadians(selectedHue.toDouble())).toFloat() * size.minDimension * .39f))
+            }
+            Box(
+                Modifier.padding(start = 12.dp).size(38.dp).clip(CircleShape).background(color)
+                    .border(1.dp, Mist.copy(alpha = .5f), CircleShape)
+            )
+            OutlinedTextField(
+                value = hex,
+                onValueChange = { input ->
+                    val cleaned = input.removePrefix("#")
+                        .filter { it.isDigit() || it.lowercaseChar() in 'a'..'f' }
+                        .take(6).uppercase()
+                    hex = cleaned
+                    if (cleaned.length == 6) {
+                        runCatching { Color(android.graphics.Color.parseColor("#$cleaned")) }
+                            .onSuccess(onColorChange)
+                    }
+                },
+                modifier = Modifier.weight(1f).padding(start = 12.dp),
+                label = { Text("HEX") },
+                prefix = { Text("#") },
+                singleLine = true,
+            )
+        }
     }
 }
