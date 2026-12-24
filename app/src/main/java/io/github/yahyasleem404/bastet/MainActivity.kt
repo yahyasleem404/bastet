@@ -17,6 +17,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.SystemBarStyle
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -121,12 +123,33 @@ class MainActivity : ComponentActivity() {
                 mutableStateOf(prefs.getStringSet("visibleHomeSections", defaultHomeSectionOrder.toSet())!!.toSet())
             }
             remember {
-                Look.skin = Skins.find { it.id == prefs.getString("skin", null) } ?: GoldenSkin
+                val savedSkinId = prefs.getString("skin", null)
+                val preset = Skins.find { it.id == savedSkinId } ?: GoldenSkin
+                Look.skin = if (savedSkinId == "custom") preset.copy(
+                    id = "custom", label = "Custom palette", about = "Your own color palette",
+                    night = Color(prefs.getInt("skinNight", GoldenSkin.night.toArgb())),
+                    slate = Color(prefs.getInt("skinSlate", GoldenSkin.slate.toArgb())),
+                    line = Color(prefs.getInt("skinLine", GoldenSkin.line.toArgb())),
+                    snow = Color(prefs.getInt("skinSnow", GoldenSkin.snow.toArgb())),
+                    mist = Color(prefs.getInt("skinMist", GoldenSkin.mist.toArgb())),
+                    accent = Color(prefs.getInt("skinAccent", GoldenSkin.accent.toArgb())),
+                    card = Color(prefs.getInt("skinSlate", GoldenSkin.slate.toArgb())),
+                    onCard = Color(prefs.getInt("skinSnow", GoldenSkin.snow.toArgb())),
+                    cardMuted = Color(prefs.getInt("skinMist", GoldenSkin.mist.toArgb())),
+                    cardLabel = Color(prefs.getInt("skinAccent", GoldenSkin.accent.toArgb())),
+                    coverBorder = Color(prefs.getInt("skinAccent", GoldenSkin.accent.toArgb())),
+                ) else preset
                 Look.coverColors = prefs.getBoolean("coverColors", true)
                 Look.uiSounds = prefs.getBoolean("uiSounds", true)
             }
             LaunchedEffect(Look.skin, Look.coverColors, Look.uiSounds) {
                 prefs.edit().putString("skin", Look.skin.id)
+                    .putInt("skinNight", Look.skin.night.toArgb())
+                    .putInt("skinSlate", Look.skin.slate.toArgb())
+                    .putInt("skinLine", Look.skin.line.toArgb())
+                    .putInt("skinSnow", Look.skin.snow.toArgb())
+                    .putInt("skinMist", Look.skin.mist.toArgb())
+                    .putInt("skinAccent", Look.skin.accent.toArgb())
                     .putBoolean("coverColors", Look.coverColors)
                     .putBoolean("uiSounds", Look.uiSounds)
                     .apply()
