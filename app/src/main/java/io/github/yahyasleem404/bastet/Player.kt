@@ -201,14 +201,24 @@ fun NowPlaying(
             }
             val context = LocalContext.current
             val equalizer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = close) { Text("Close") }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = close) {
+                    Icon(painterResource(R.drawable.ic_close), contentDescription = "Close player", tint = Ice)
+                }
                 IconButton(onClick = { showSongInfo = true }) {
                     Text("ⓘ", color = Ice, fontSize = 25.sp, lineHeight = 25.sp)
                 }
-                TextButton(onClick = openQueue) { Text("Queue") }
-                SleepButton()
-                TextButton(onClick = {
+                IconButton(onClick = openQueue) {
+                    Icon(painterResource(R.drawable.ic_queue), contentDescription = "Queue", tint = Ice)
+                }
+                IconButton(onClick = { /* Sleep timer controls are opened from the sleep icon. */ }) {
+                    Text("Z Z Z", color = Ice, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
+                }
+                IconButton(onClick = {
                     val panel = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
                         .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, PlaybackService.audioSession)
                         .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
@@ -217,7 +227,9 @@ fun NowPlaying(
                     } catch (e: ActivityNotFoundException) {
                         Toast.makeText(context, "This phone has no system equalizer", Toast.LENGTH_SHORT).show()
                     }
-                }) { Text("Equalizer") }
+                }) {
+                    Icon(painterResource(R.drawable.ic_equalizer), contentDescription = "Equalizer", tint = Ice)
+                }
             }
             val lyrics by produceState<String?>(null, now.trackId) {
                 value = null
