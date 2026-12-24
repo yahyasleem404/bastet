@@ -30,6 +30,7 @@ class PlaybackService : MediaSessionService() {
         /** The audio session that equalizers attach to. */
         var audioSession = 0
             private set
+        private const val STATE_SAVE_INTERVAL_MS = 5_000L
     }
 
     /** Lets the phone's sound effects know when this player opens or closes its audio. */
@@ -169,7 +170,4 @@ class PlaybackService : MediaSessionService() {
         super.onDestroy()
     }
 
-    private companion object {
-        const val STATE_SAVE_INTERVAL_MS = 5_000L
-    }
 }
