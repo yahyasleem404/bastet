@@ -158,6 +158,10 @@ fun BastetApp(
                     }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when {
+                            // Settings actions temporarily navigate to these screens; keep Settings
+                            // underneath in state so Back/Done returns to the same Settings page.
+                            choosing -> FoldersScreen(tracks, folders, onFolders) { choosing = false }
+                            recap -> RecapScreen { recap = false }
                             settingsOpen -> SettingsScreen(
                                 name, onName, folders.size, tracks, podcastsEnabled, onPodcastsEnabled,
                                 orderedTabs.map { it.id }, visibleNavigationTabs, onNavigationChange,
@@ -167,8 +171,6 @@ fun BastetApp(
                             tab == "podcasts" && podcastsEnabled -> PodcastsScreen(onPlayPodcast)
                             !allowed -> Message("Bastet needs access to your music files.", "Allow access", onAllow)
                             library == null -> LoadingShelf()
-                            choosing -> FoldersScreen(tracks, folders, onFolders) { choosing = false }
-                            recap -> RecapScreen { recap = false }
                             library.isEmpty() -> Message("No music found here.", "Choose folders") { choosing = true }
                             album != null -> AlbumScreen(album, onPlay, collection, player)
                             band != null -> BandScreen(band, onPlay, collection) { albumId = it }
