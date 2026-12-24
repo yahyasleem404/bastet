@@ -300,7 +300,7 @@ fun NowPlaying(
                     player.shuffleModeEnabled = !now.shuffle
                 }
                 Control(R.drawable.ic_prev, "Previous") { player.seekToPrevious() }
-                FilledIconButton(onClick = { toggle(player, now.playing) }, Modifier.size(72.dp)) {
+                FilledIconButton(onClick = { toggle(player, now.playing) }, Modifier.size(64.dp)) {
                     Icon(
                         painterResource(if (now.playing) R.drawable.ic_pause else R.drawable.ic_play),
                         if (now.playing) "Pause" else "Play", Modifier.size(34.dp),
