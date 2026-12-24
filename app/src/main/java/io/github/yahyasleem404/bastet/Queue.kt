@@ -85,7 +85,7 @@ fun QueueScreen(player: Player, close: () -> Unit) {
     }
     val currentIndex = remember(player, revision) { player.currentMediaItemIndex }
     val count = queueItems.size
-    var reordering by rememberSaveable(player) { mutableStateOf(false) }
+    var reordering by remember(player) { mutableStateOf(false) }
     val canChangeQueue = remember(player, revision) {
         player.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)
     }
