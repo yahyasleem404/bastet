@@ -261,20 +261,8 @@ fun NowPlaying(
                     }
                 }
                 if (chapters.isNotEmpty()) {
-                    val activeChapter = chapters.indexOfLast { it.startTime * 1000L <= player.currentPosition }
-                    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                        TextButton(onClick = { chaptersExpanded = !chaptersExpanded }, modifier = Modifier.fillMaxWidth()) {
-                            Text((if (chaptersExpanded) "⌄  Chapters (" else "›  Chapters (") + chapters.size + ")")
-                        }
-                        if (chaptersExpanded) {
-                            chapters.forEach { chapter ->
-                                Row(Modifier.fillMaxWidth().clickable { player.seekTo(chapter.startTime * 1000L) }.padding(vertical = 9.dp, horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(String.format(java.util.Locale.US, "%d:%02d", chapter.startTime / 60, chapter.startTime % 60), color = tint.accent, fontSize = 11.sp, modifier = Modifier.width(48.dp))
-                                    Text(chapter.title, Modifier.weight(1f), color = if (chapters.indexOf(chapter) == activeChapter) tint.accent else Snow, fontSize = 13.sp, fontWeight = if (chapters.indexOf(chapter) == activeChapter) FontWeight.Bold else FontWeight.Medium)
-                                }
-                                HorizontalDivider(color = tint.accent.copy(alpha = .14f))
-                            }
-                        }
+                    PodcastChapters(chapters, player, tint.accent, chaptersExpanded) {
+                        chaptersExpanded = it
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -360,5 +348,50 @@ private fun PlaybackProgress(player: Player) {
             Modifier.weight(1f), color = Mist, fontSize = 12.sp,
         )
         Text(clock(duration), color = Mist, fontSize = 12.sp)
+    }
+}
+
+
+@Composable
+private fun PodcastChapters(
+    chapters: List<PodcastChapter>,
+    player: Player,
+    accent: Color,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+) {
+    var position by remember(player) { mutableLongStateOf(player.currentPosition.coerceAtLeast(0L)) }
+    LaunchedEffect(player) {
+        while (true) {
+            position = player.currentPosition.coerceAtLeast(0L)
+            delay(500)
+        }
+    }
+    val activeChapter = chapters.indexOfLast { it.startTime * 1000L <= position }
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        TextButton(onClick = { onExpandedChange(!expanded) }, modifier = Modifier.fillMaxWidth()) {
+            Text((if (expanded) "⌄  Chapters (" else "›  Chapters (") + chapters.size + ")")
+        }
+        if (expanded) {
+            chapters.forEachIndexed { index, chapter ->
+                val active = index == activeChapter
+                Row(
+                    Modifier.fillMaxWidth().clickable { player.seekTo(chapter.startTime * 1000L) }
+                        .padding(vertical = 9.dp, horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        String.format(java.util.Locale.US, "%d:%02d", chapter.startTime / 60, chapter.startTime % 60),
+                        color = accent, fontSize = 11.sp, modifier = Modifier.width(48.dp),
+                    )
+                    Text(
+                        chapter.title, Modifier.weight(1f),
+                        color = if (active) accent else Snow, fontSize = 13.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    )
+                }
+                HorizontalDivider(color = accent.copy(alpha = .14f))
+            }
+        }
     }
 }
