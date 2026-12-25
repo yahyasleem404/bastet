@@ -78,6 +78,22 @@ class PlaybackStateStore(context: Context) {
         if (synchronous) editor.commit() else editor.apply()
     }
 
+    /** Returns the last saved queue and position in the portable backup. */
+    fun exportJson(): JSONObject? = runCatching {
+        preferences.getString(KEY_STATE, null)?.let(::JSONObject)
+    }.getOrNull()
+
+    /** Restores a validated queue snapshot without starting playback. */
+    fun importJson(json: JSONObject): Boolean = runCatching {
+        require(isValidExport(json))
+        val itemsJson = json.getJSONArray("items")
+        val decoded = (0 until itemsJson.length()).mapNotNull {
+            decodeItem(itemsJson.optJSONObject(it))
+        }
+        require(decoded.isNotEmpty())
+        preferences.edit().putString(KEY_STATE, json.toString()).commit()
+    }.getOrDefault(false)
+
     private fun encodeItem(item: MediaItem): JSONObject? {
         val uri = item.localConfiguration?.uri ?: item.requestMetadata.mediaUri ?: return null
         val metadata = item.mediaMetadata
@@ -138,5 +154,17 @@ class PlaybackStateStore(context: Context) {
 
     companion object {
         private const val KEY_STATE = "saved_playback_state"
+
+        fun isValidExport(json: JSONObject): Boolean = runCatching {
+            val items = json.getJSONArray("items")
+            require(items.length() > 0)
+            require(json.optInt("currentIndex", 0) in 0 until items.length())
+            require(json.optLong("positionMs", -1L) >= 0L)
+            for (index in 0 until items.length()) {
+                val item = items.getJSONObject(index)
+                require(item.optString("uri").isNotBlank())
+            }
+            true
+        }.getOrDefault(false)
     }
 }
