@@ -86,11 +86,13 @@ fun BastetApp(
     val band = library?.find { it.name == bandName }
     val album = band?.albums?.find { it.id == albumId }
     val screenMotionKey = when {
-        playingOpen && player != null -> if (queueOpen) "queue" else "now-playing"
         choosing -> "folders"
         recap -> "recap"
         settingsOpen -> "settings"
         tab == "podcasts" && podcastsEnabled -> "podcasts"
+        !allowed -> "permission"
+        library == null -> "loading"
+        library.isEmpty() -> "empty"
         album != null -> "album:${album.key}"
         band != null -> "artist:${band.name}"
         else -> tab
@@ -184,39 +186,46 @@ fun BastetApp(
                                 (fadeOut(tween(150)) + slideOutHorizontally(tween(190)) { -it / 24 })
                         },
                         label = "destination transition",
-                    ) { _ ->
+                    ) { destination ->
                     Box(Modifier.fillMaxSize()) {
-                        when {
-                            // Settings actions temporarily navigate to these screens; keep Settings
-                            // underneath in state so Back/Done returns to the same Settings page.
-                            choosing -> FoldersScreen(tracks, folders, onFolders) { choosing = false }
-                            recap -> RecapScreen { recap = false }
-                            settingsOpen -> SettingsScreen(
+                        when (destination) {
+                            "folders" -> FoldersScreen(tracks, folders, onFolders) { choosing = false }
+                            "recap" -> RecapScreen { recap = false }
+                            "settings" -> SettingsScreen(
                                 name, onName, folders.size, tracks, podcastsEnabled, onPodcastsEnabled,
                                 orderedTabs.map { it.id }, visibleNavigationTabs, onNavigationChange,
                                 orderedHomeSections, visibleHomeSections, onHomeSectionsChange,
                                 { choosing = true },
                             ) { recap = true }
-                            tab == "podcasts" && podcastsEnabled -> PodcastsScreen(onPlayPodcast)
-                            !allowed -> Message("Bastet needs access to your music files.", "Allow access", onAllow)
-                            library == null -> LoadingShelf()
-                            library.isEmpty() -> Message("No music found here.", "Choose folders") { choosing = true }
-                            album != null -> AlbumScreen(album, onPlay, collection, player)
-                            band != null -> BandScreen(band, onPlay, collection) { albumId = it }
-                            tab == "home" -> HomeScreen(
-                                library, name, now?.trackId, homeState, collection,
-                                query, { query = it }, { bandName = it },
-                                { bandName = it.band; albumId = it.id }, onPlay, { recap = true },
-                                orderedHomeSections, visibleHomeSections,
-                            )
-                            tab == "tracks" -> TracksScreen(allTracks, trackQuery, { trackQuery = it }, trackSort, { trackSort = it }, collection, onPlay, player)
-                            tab == "albums" -> AlbumsScreen(library, albumsState, sort, { sort = it }) {
-                                bandName = it.band
-                                albumId = it.id
+                            "podcasts" -> PodcastsScreen(onPlayPodcast)
+                            "permission" -> Message("Bastet needs access to your music files.", "Allow access", onAllow)
+                            "loading" -> LoadingShelf()
+                            "empty" -> Message("No music found here.", "Choose folders") { choosing = true }
+                            else -> when {
+                                destination.startsWith("album:") -> {
+                                    val targetAlbum = library.orEmpty().asSequence().flatMap { it.albums.asSequence() }
+                                        .firstOrNull { "album:${it.key}" == destination }
+                                    targetAlbum?.let { AlbumScreen(it, onPlay, collection, player) } ?: LoadingShelf()
+                                }
+                                destination.startsWith("artist:") -> {
+                                    val targetBand = library.orEmpty().firstOrNull { "artist:${it.name}" == destination }
+                                    targetBand?.let { BandScreen(it, onPlay, collection) { albumId = it } } ?: LoadingShelf()
+                                }
+                                destination == "home" -> HomeScreen(
+                                    library.orEmpty(), name, now?.trackId, homeState, collection,
+                                    query, { query = it }, { bandName = it },
+                                    { bandName = it.band; albumId = it.id }, onPlay, { recap = true },
+                                    orderedHomeSections, visibleHomeSections,
+                                )
+                                destination == "tracks" -> TracksScreen(allTracks, trackQuery, { trackQuery = it }, trackSort, { trackSort = it }, collection, onPlay, player)
+                                destination == "albums" -> AlbumsScreen(library.orEmpty(), albumsState, sort, { sort = it }) {
+                                    bandName = it.band
+                                    albumId = it.id
+                                }
+                                destination == "favorites" -> FavoritesScreen(library.orEmpty(), tracks, collection, onPlay, { bandName = it }, player)
+                                destination == "playlists" -> PlaylistsScreen(tracks, collection, onPlay, player)
+                                destination == "artists" -> ArtistsScreen(library.orEmpty(), artistsState, collection) { bandName = it }
                             }
-                            tab == "favorites" -> FavoritesScreen(library, tracks, collection, onPlay, { bandName = it }, player)
-                            tab == "playlists" -> PlaylistsScreen(tracks, collection, onPlay, player)
-                            tab == "artists" -> ArtistsScreen(library, artistsState, collection) { bandName = it }
                         }
                     }
                     }
