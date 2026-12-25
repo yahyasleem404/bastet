@@ -8,6 +8,9 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
@@ -150,12 +153,17 @@ fun BastetApp(
         background = Night, surface = Night, primary = Ice, onPrimary = Night,
         onSurface = Snow, onSurfaceVariant = Mist, outline = Mist, surfaceContainerHighest = Slate,
     )
+    val textureMotion by rememberInfiniteTransition(label = "theme texture motion").animateFloat(
+        initialValue = 0.045f, targetValue = 0.085f,
+        animationSpec = infiniteRepeatable(tween(5200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "ambient texture opacity",
+    )
     MaterialTheme(colorScheme = scheme) {
         val tint = rememberTint(now?.albumId)
         Tinted(tint) {
             Surface(Modifier.fillMaxSize().uiSoundEffects(), color = Night, contentColor = Snow) {
                 Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(tint.wash, Night))).drawBehind {
-                    val ink = Look.skin.accent.copy(alpha = 0.075f)
+                    val ink = Look.skin.accent.copy(alpha = textureMotion)
                     val stepX = 76.dp.toPx()
                     val stepY = 88.dp.toPx()
                     when (Look.skin.texture) {
