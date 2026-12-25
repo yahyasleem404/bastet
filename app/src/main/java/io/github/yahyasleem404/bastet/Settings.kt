@@ -61,7 +61,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { restoreFrom = null },
             title = { Text("Restore this backup?") },
-            text = { Text("It replaces your current library collection, notes, playlists, listening history, settings, podcast subscriptions and saved playback state. Downloaded podcast audio files are not included and must be downloaded again.") },
+            text = { Text("It replaces the data included in the selected backup. Version 2 backups also restore podcast subscriptions and saved playback state; older version 1 backups do not. Downloaded podcast audio files are never included and must be downloaded again.") },
             confirmButton = {
                 TextButton(onClick = {
                     restoreFrom = null
