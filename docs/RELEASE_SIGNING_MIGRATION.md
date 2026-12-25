@@ -20,27 +20,23 @@ The committed keystore has been removed from the current source tree, and local 
 
 Until the migration is complete, do not install CI debug artifacts over an existing Bastet installation. Their runner-local signing key is not stable and they are not a release channel.
 
-## Data migration: current gaps
+## Data migration: implementation in progress
 
-The existing JSON backup (version 1) currently preserves:
-- profile name and selected theme;
-- the cover-colors preference;
-- folder filter references;
-- favorites, playlists, and personal notes;
-- listening history and song identity metadata;
-- album gap settings.
+Backup format version 2 now includes:
+- the existing collection data, listening history, and song identity map;
+- all supported values in the main `bastet` SharedPreferences file, including Home/navigation configuration and custom palette values;
+- podcast subscriptions, episode metadata, auto-download preferences, played state, and saved episode positions;
+- the saved music/podcast queue, current queue index, playback position, shuffle state, and repeat mode.
 
-It does **not** currently preserve:
-- the playback queue, current item, or playback position;
-- podcast subscriptions, episode records, or podcast playback progress;
-- downloaded podcast audio files;
-- all newer Home/navigation preferences and custom theme color values.
+Version-1 backups remain supported. They restore the data they contain; they cannot recreate podcast subscriptions or playback state that was never exported.
 
-Bastet's folder filters are MediaStore volume/path strings, not Storage Access Framework folder grants. They do not represent transferable URI permissions. After reinstall, users must grant the media permission again; folder filters should be checked against the library paths reported by the new installation and reselected if needed.
+Podcast progress is now written to the podcast database during playback snapshots and restored when an episode is played. Podcast queue entries are exported using their remote feed audio URL rather than an app-private download path.
 
-Podcast downloads are stored in app-private storage and will be removed by uninstall. The current backup does not include those audio files. Unless a later migration format explicitly copies them, users must expect to download podcast episodes again.
+**Downloaded podcast audio files are not included.** They live in app-private storage and will be removed by uninstall. Users must download those episodes again after migration. Music is not copied into the backup; it remains in shared media storage, but the app must be granted media permission again and folder filters must be checked after reinstall.
 
-**Do not ask users to uninstall yet.** Before migration is announced, the backup/restore flow must be extended and tested for the data Bastet promises to preserve. The migration UI must explicitly identify anything that cannot be carried over, especially downloaded podcast files. A successful JSON export alone is not proof that restore is complete.
+The new instrumentation tests cover podcast subscription/progress round-tripping, exclusion of private download paths, and playback snapshot schema validation. CI must pass these tests before the backup format can be considered migration-ready. A successful JSON export alone is not proof that a user's backup is usable; a real-device export/uninstall/reinstall/restore rehearsal is still required.
+
+**Do not ask users to uninstall yet.** The migration UI and real-device rehearsal must be completed before announcing the one-time reinstall.
 
 ## Migration sequence after backup work is verified
 
@@ -67,4 +63,4 @@ This is a clean installation, not an in-place update. Do not change the applicat
 
 ## Current status
 
-No production signing key or GitHub secret has been created. The public release workflow is disabled by the proposed branch changes, but that containment does not take effect on the default branch until this pull request is merged. No user should uninstall or migrate based on this document until the backup/restore work and release-signing setup are complete.
+No production signing key or GitHub secret has been created. The public release workflow is disabled by the proposed branch changes, but that containment does not take effect on the default branch until this pull request is merged. Backup format v2 and initial instrumentation tests are implemented on this branch; they are not yet validated by CI or a real-device migration rehearsal. No user should uninstall or migrate based on this document until those checks and release-signing setup are complete.
