@@ -47,13 +47,14 @@ class PlaybackStateStore(context: Context) {
             player.repeatMode = saved.repeatMode
             player.prepare()
             player.pause()
-            preferences.edit().remove(KEY_PENDING_RESTORE).apply()
+            preferences.edit().remove(KEY_PENDING_RESTORE).remove(KEY_PENDING_CLEAR).apply()
             true
         }.getOrDefault(false)
     }
 
     fun clear() {
-        preferences.edit().remove(KEY_STATE).remove(KEY_PENDING_RESTORE).commit()
+        preferences.edit().remove(KEY_STATE).remove(KEY_PENDING_RESTORE)
+            .putBoolean(KEY_PENDING_CLEAR, true).commit()
     }
 
     private fun applyPendingRestore(player: Player): Boolean {
@@ -73,6 +74,11 @@ class PlaybackStateStore(context: Context) {
     }
 
     fun save(player: Player, synchronous: Boolean = false) {
+        if (preferences.getBoolean(KEY_PENDING_CLEAR, false)) {
+            preferences.edit().remove(KEY_PENDING_CLEAR).commit()
+            player.clearMediaItems()
+            return
+        }
         if (applyPendingRestore(player)) return
         val editor = preferences.edit()
         if (player.mediaItemCount == 0) {
@@ -114,7 +120,7 @@ class PlaybackStateStore(context: Context) {
         }
         require(decoded.isNotEmpty())
         preferences.edit().putString(KEY_STATE, json.toString())
-            .putBoolean(KEY_PENDING_RESTORE, true).commit()
+            .remove(KEY_PENDING_CLEAR).putBoolean(KEY_PENDING_RESTORE, true).commit()
     }.getOrDefault(false)
 
     private fun encodeItem(item: MediaItem): JSONObject? {
@@ -178,6 +184,7 @@ class PlaybackStateStore(context: Context) {
     companion object {
         private const val KEY_STATE = "saved_playback_state"
         private const val KEY_PENDING_RESTORE = "pending_playback_restore"
+        private const val KEY_PENDING_CLEAR = "pending_playback_clear"
 
         fun isValidExport(json: JSONObject): Boolean = runCatching {
             val items = json.getJSONArray("items")
