@@ -1,12 +1,19 @@
 name: Build APK
+
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
+
+# CI builds must never be able to publish a GitHub Release.
 permissions:
-  contents: write
+  contents: read
+
 jobs:
   build:
+    name: Assemble debug APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -17,8 +24,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "8.9"
-      - run: gradle :app:assembleDebug --stacktrace
-      - run: cp app/build/outputs/apk/debug/app-debug.apk bastet.apk
-      - run: gh release create "build-$GITHUB_RUN_NUMBER" bastet.apk --title "Bastet 0.1.$GITHUB_RUN_NUMBER" --notes "Download bastet.apk and open it to install." --latest
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Build
+        run: gradle :app:assembleDebug --stacktrace
+      - name: Upload test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: bastet-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
