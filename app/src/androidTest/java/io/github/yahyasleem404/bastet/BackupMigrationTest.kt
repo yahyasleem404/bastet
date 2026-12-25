@@ -77,6 +77,37 @@ class BackupMigrationTest {
     }
 
     @Test
+    fun playbackSnapshotImportsQueueIndexAndPositionWithoutStartingPlayer() {
+        val preferences = context.getSharedPreferences("bastet_playback", Context.MODE_PRIVATE)
+        preferences.edit().clear().commit()
+        try {
+            val snapshot = JSONObject()
+                .put("version", 1)
+                .put("items", JSONArray().put(JSONObject()
+                    .put("mediaId", "track-42")
+                    .put("uri", "content://media/external/audio/media/42")
+                    .put("title", "Test track")
+                    .put("artist", "Test artist")))
+                .put("currentIndex", 0)
+                .put("positionMs", 98_765L)
+                .put("shuffleEnabled", true)
+                .put("repeatMode", 2)
+
+            val store = PlaybackStateStore(context)
+            assertTrue(store.importJson(snapshot))
+            val restored = store.read()
+            assertNotNull(restored)
+            assertEquals(0, restored!!.currentIndex)
+            assertEquals(98_765L, restored.positionMs)
+            assertTrue(restored.shuffleEnabled)
+            assertEquals(2, restored.repeatMode)
+            assertEquals("Test track", restored.items.single().mediaMetadata.title.toString())
+        } finally {
+            preferences.edit().clear().commit()
+        }
+    }
+
+    @Test
     fun playbackBackupRejectsMalformedQueueAndAcceptsValidSnapshot() {
         val valid = JSONObject()
             .put("version", 1)
