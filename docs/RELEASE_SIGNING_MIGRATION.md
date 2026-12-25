@@ -36,16 +36,18 @@ It does **not** currently preserve:
 - downloaded podcast audio files;
 - all newer Home/navigation preferences and custom theme color values.
 
-Folder filter references are only strings. Android's persisted access grants for user-selected folders are app-scoped and must not be assumed to survive uninstall/reinstall. Users should expect to reselect their music folders and grant media permission after reinstall.
+Bastet's folder filters are MediaStore volume/path strings, not Storage Access Framework folder grants. They do not represent transferable URI permissions. After reinstall, users must grant the media permission again; folder filters should be checked against the library paths reported by the new installation and reselected if needed.
 
-**Do not ask users to uninstall yet.** Before migration is announced, the backup/restore flow must be extended and tested for the data Bastet promises to preserve. The migration UI must explicitly identify anything that cannot be carried over, especially downloaded podcast files and folder permissions. A successful JSON export alone is not proof that restore is complete.
+Podcast downloads are stored in app-private storage and will be removed by uninstall. The current backup does not include those audio files. Unless a later migration format explicitly copies them, users must expect to download podcast episodes again.
+
+**Do not ask users to uninstall yet.** Before migration is announced, the backup/restore flow must be extended and tested for the data Bastet promises to preserve. The migration UI must explicitly identify anything that cannot be carried over, especially downloaded podcast files. A successful JSON export alone is not proof that restore is complete.
 
 ## Migration sequence after backup work is verified
 
 1. Publish a migration build signed with the new production key only after the data migration tests pass.
 2. Ask users to create a fresh Bastet backup and verify that the file exists in a location they can access after uninstalling.
 3. Clearly list any data that will need to be recreated or downloaded again.
-4. Have users uninstall the old Bastet installation, install the new signed APK, grant media permission, and reselect their music folders.
+4. Have users uninstall the old Bastet installation, install the new signed APK, and grant media permission again. Verify the restored folder filters and ask users to reselect folders if they no longer match.
 5. Restore the backup and verify favorites, playlists, notes, settings, listening history, and every additional state explicitly covered by the tested backup format.
 6. Confirm the installed APK's certificate with `apksigner verify --print-certs` and verify future upgrades using the new certificate.
 
