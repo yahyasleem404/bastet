@@ -17,15 +17,9 @@ android {
         versionName = "0.1.$run"
     }
 
-    // A fixed personal key, so a new build installs over the old one and keeps your data.
-    signingConfigs {
-        getByName("debug") {
-            storeFile = file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
-        }
-    }
+    // Debug builds use the developer/runner-local Android debug keystore.
+    // Never commit or share a signing key. Production signing is intentionally
+    // not configured until the release-key migration is completed.
 
     buildFeatures { compose = true }
     compileOptions {
