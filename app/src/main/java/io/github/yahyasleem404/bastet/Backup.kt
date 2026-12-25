@@ -11,15 +11,46 @@ import org.json.JSONObject
  */
 
 private fun JSONArray?.longs() = (0 until (this?.length() ?: 0)).map { this!!.getLong(it) }
-
 private fun JSONObject.keysList() = keys().asSequence().toList()
+
+private fun exportPreferences(context: Context): JSONObject {
+    val result = JSONObject()
+    context.getSharedPreferences("bastet", Context.MODE_PRIVATE).all.forEach { (key, value) ->
+        when (value) {
+            is String -> result.put(key, value)
+            is Boolean -> result.put(key, value)
+            is Int -> result.put(key, value)
+            is Long -> result.put(key, value)
+            is Float -> result.put(key, value.toDouble())
+            is Set<*> -> result.put(key, JSONArray(value.filterIsInstance<String>()))
+        }
+    }
+    return result
+}
+
+private fun restorePreferences(context: Context, json: JSONObject) {
+    val editor = context.getSharedPreferences("bastet", Context.MODE_PRIVATE).edit().clear()
+    json.keys().forEach { key ->
+        when (val value = json.opt(key)) {
+            is String -> editor.putString(key, value)
+            is Boolean -> editor.putBoolean(key, value)
+            is Int -> editor.putInt(key, value)
+            is Long -> editor.putLong(key, value)
+            is Double -> editor.putFloat(key, value.toFloat())
+            is JSONArray -> editor.putStringSet(
+                key, (0 until value.length()).map { value.getString(it) }.toSet()
+            )
+        }
+    }
+    editor.commit()
+}
 
 fun writeBackup(context: Context, uri: Uri, tracks: List<Track>) {
     val prefs = context.getSharedPreferences("bastet", Context.MODE_PRIVATE)
     val known = JSONObject()
     tracks.forEach { known.put("${it.id}", JSONArray(listOf(it.title, it.band, it.album, it.albumId))) }
     val root = JSONObject()
-        .put("app", "bastet").put("version", 1)
+        .put("app", "bastet").put("version", 2)
         .put("name", prefs.getString("name", "Yahya"))
         .put("skin", prefs.getString("skin", "winter"))
         .put("coverColors", prefs.getBoolean("coverColors", true))
@@ -28,14 +59,22 @@ fun writeBackup(context: Context, uri: Uri, tracks: List<Track>) {
         .put("gaps", JSONObject(prefs.getString("gaps", "{}")!!))
         .put("history", StatsDb.get(context).export())
         .put("tracks", known)
-    context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(root.toString().toByteArray()) }
+        .put("preferences", exportPreferences(context))
+        .put("podcasts", PodcastStore(context).use { it.exportJson() })
+        .put("playback", PlaybackStateStore(context).exportJson())
+    context.contentResolver.openOutputStream(uri, "wt")!!.use {
+        it.write(root.toString().toByteArray(Charsets.UTF_8))
+        it.flush()
+    }
 }
 
-/** Replaces the current data with the backup. Returns a message for the user. */
+/** Restores version-1 and version-2 backups. Returns a message for the user. */
 fun restoreBackup(context: Context, uri: Uri, tracks: List<Track>): String {
-    val text = context.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }
+    val text = context.contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() }
     val root = JSONObject(text)
-    require(root.getString("app") == "bastet")
+    require(root.getString("app") == "bastet") { "This is not a Bastet backup." }
+    val version = root.optInt("version", 0)
+    require(version in 1..2) { "This Bastet backup version is not supported." }
 
     val known = root.getJSONObject("tracks")
     val byName = tracks.associateBy { Triple(it.title, it.band, it.album) }
@@ -49,9 +88,11 @@ fun restoreBackup(context: Context, uri: Uri, tracks: List<Track>): String {
         }
     }
     var lost = 0
-    fun songs(old: List<Long>) = JSONArray(old.mapNotNull { songIds[it].also { new -> if (new == null) lost++ } })
+    fun songs(old: List<Long>) = JSONArray(old.mapNotNull {
+        songIds[it].also { new -> if (new == null) lost++ }
+    })
 
-    val collection = root.getJSONObject("collection")
+    val collection = JSONObject(root.getJSONObject("collection").toString())
     collection.put("favoriteSongs", songs(collection.optJSONArray("favoriteSongs").longs()))
     val playlists = collection.optJSONObject("playlists") ?: JSONObject()
     playlists.keysList().forEach { playlists.put(it, songs(playlists.getJSONArray(it).longs())) }
@@ -60,10 +101,13 @@ fun restoreBackup(context: Context, uri: Uri, tracks: List<Track>): String {
     notes.keysList().forEach { key ->
         val value = notes.getString(key)
         val newKey = when {
-            key.startsWith("song:") -> songIds[key.removePrefix("song:").toLongOrNull()]?.let { "song:$it" }
+            key.startsWith("song:") ->
+                songIds[key.removePrefix("song:").toLongOrNull()]?.let { "song:$it" }
             key.startsWith("album:") -> {
                 val rest = key.removePrefix("album:")
-                albumIds[rest.substringBefore('/').toLongOrNull()]?.let { "album:$it/${rest.substringAfter('/')}" }
+                albumIds[rest.substringBefore('/').toLongOrNull()]?.let {
+                    "album:$it/${rest.substringAfter('/')}"
+                }
             }
             else -> key
         }
@@ -73,23 +117,45 @@ fun restoreBackup(context: Context, uri: Uri, tracks: List<Track>): String {
 
     val saved = root.getJSONArray("history")
     val history = (0 until saved.length()).map {
-        val l = saved.getJSONArray(it)
+        val item = saved.getJSONArray(it)
         Listen(
-            songIds[l.getLong(0)] ?: -1, l.getString(1), l.getString(2), l.getString(3),
-            l.getLong(4), l.getLong(5),
+            songIds[item.getLong(0)] ?: -1,
+            item.getString(1), item.getString(2), item.getString(3),
+            item.getLong(4), item.getLong(5),
         )
     }
-    val folders = root.getJSONArray("folders").let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }
+    val folders = root.getJSONArray("folders").let { array ->
+        (0 until array.length()).map { array.getString(it) }.toSet()
+    }
 
-    // Everything has been read without error, so it is safe to write.
+    // Validate optional state before mutating any existing user data.
+    val podcastJson = root.optJSONObject("podcasts")
+    val playbackJson = root.optJSONObject("playback")
+    if (podcastJson != null) require(PodcastStore.isValidExport(podcastJson))
+    if (playbackJson != null) require(PlaybackStateStore.isValidExport(playbackJson))
+
     StatsDb.get(context).replaceAll(history)
     CollectionStore(context).replaceFromJson(collection)
-    context.getSharedPreferences("bastet", Context.MODE_PRIVATE).edit()
-        .putString("name", root.getString("name"))
-        .putString("skin", root.getString("skin"))
-        .putBoolean("coverColors", root.getBoolean("coverColors"))
-        .putStringSet("folders", folders)
-        .putString("gaps", root.getJSONObject("gaps").toString())
-        .apply()
-    return if (lost == 0) "Backup restored" else "Restored. ${count(lost, "item")} had no matching song on this phone."
+    val preferences = root.optJSONObject("preferences")
+    if (preferences != null) {
+        restorePreferences(context, preferences)
+    } else {
+        // Backward-compatible version-1 restore.
+        context.getSharedPreferences("bastet", Context.MODE_PRIVATE).edit()
+            .putString("name", root.getString("name"))
+            .putString("skin", root.getString("skin"))
+            .putBoolean("coverColors", root.getBoolean("coverColors"))
+            .putStringSet("folders", folders)
+            .putString("gaps", root.getJSONObject("gaps").toString())
+            .commit()
+    }
+    if (podcastJson != null) PodcastStore(context).use { it.importJson(podcastJson) }
+    if (playbackJson != null) PlaybackStateStore(context).importJson(playbackJson)
+
+    return if (lost == 0) {
+        if (version == 1) "Backup restored. Podcast data and playback state were not included in this older backup."
+        else "Backup restored. Downloaded podcast audio must be downloaded again."
+    } else {
+        "Restored. ${count(lost, "item")} had no matching song on this phone."
+    }
 }
