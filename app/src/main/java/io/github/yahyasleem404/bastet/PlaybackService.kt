@@ -84,7 +84,7 @@ class PlaybackService : MediaSessionService() {
         })
         stateSaver = object : Runnable {
             override fun run() {
-                playbackStateStore.save(player)
+                savePlaybackSnapshot(player)
                 stateHandler.postDelayed(this, STATE_SAVE_INTERVAL_MS)
             }
         }.also { stateHandler.postDelayed(it, STATE_SAVE_INTERVAL_MS) }
