@@ -54,6 +54,7 @@ class BackupMigrationTest {
                 isPlayed = false,
             )
         )
+        store.downloaded("episode-1", "/data/user/0/example/files/podcasts/private.audio")
         store.updateProgress("episode-1", 42_000L, 600_000L)
 
         val exported = store.exportJson()
