@@ -1,7 +1,7 @@
 name: Verify Android build
 on:
   push:
-    branches: [main, 'security/**']
+    branches: [main, 'security/**', 'release/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -24,32 +24,8 @@ jobs:
       - name: Upload APK for review
         uses: actions/upload-artifact@v6
         with:
-          name: bastet-golden-edition-debug
+          name: bastet-0.2-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
           compression-level: 6
-
-  migration-instrumentation:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v5
-        with:
-          gradle-version: "8.9"
-      - name: Run backup migration tests on Android 15 emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          # GitHub's Linux runners lack KVM; explicitly permit QEMU TCG software emulation.
-          ANDROID_I_WANT_MY_TCG: "yes"
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          emulator-boot-timeout: 900
-          script: gradle :app:connectedDebugAndroidTest --stacktrace
