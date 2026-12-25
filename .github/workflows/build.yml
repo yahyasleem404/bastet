@@ -5,10 +5,8 @@ on:
     branches: [main, "release/**", "feature/**"]
   workflow_dispatch:
 
-# CI builds must never be able to publish a GitHub Release.
-# Pull requests are built by the separate Verify Android build workflow.
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -31,10 +29,22 @@ jobs:
         run: |
           SAFE_REF="${GITHUB_REF_NAME//\//-}"
           echo "value=bastet-${SAFE_REF}-debug-apk" >> "$GITHUB_OUTPUT"
-      - name: Upload test APK
+      - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.artifact-name.outputs.value }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
+      - name: Publish GitHub Release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Bastet build #${{ github.run_number }}
+          body: |
+            Automated Bastet build from commit ${{ github.sha }}.
+
+            Download the APK below and install it on your Android device.
+          files: app/build/outputs/apk/debug/app-debug.apk
+          make_latest: true
