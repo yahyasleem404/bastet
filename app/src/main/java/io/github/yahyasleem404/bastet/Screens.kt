@@ -1,5 +1,8 @@
 package io.github.yahyasleem404.bastet
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -48,7 +51,7 @@ fun ArtistsScreen(
             items(library, key = { it.name }) { band ->
                 Column {
                     Row(
-                        Modifier.fillMaxWidth().clickable { open(band.name) }.padding(vertical = 8.dp),
+                        Modifier.fillMaxWidth().animateContentSize(tween(240, easing = FastOutSlowInEasing)).clickable { open(band.name) }.padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Cover(band.albums.last().id, Modifier.width(48.dp), requestedSize = 144)
@@ -102,7 +105,7 @@ private fun artistLetter(name: String): String = name.firstOrNull()?.uppercaseCh
 
 @Composable
 private fun AlbumTile(album: Album, detail: String, onClick: () -> Unit) {
-    Column(Modifier.clickable(onClick = onClick)) {
+    Column(Modifier.animateContentSize(tween(260, easing = FastOutSlowInEasing)).clickable(onClick = onClick)) {
         Cover(album.id, Modifier.fillMaxWidth())
         Text(album.title, Modifier.padding(top = 8.dp), style = serif(17), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(detail, color = Mist, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -236,7 +239,7 @@ fun AlbumScreen(album: Album, onPlay: (List<Track>, Int, Boolean) -> Unit, colle
             }
             itemsIndexed(album.tracks, key = { _, t -> t.id }) { index, track ->
                 Column {
-                    Row(Modifier.fillMaxWidth().clickable { onPlay(album.tracks, index, false) }.padding(top = 14.dp)) {
+                    Row(Modifier.fillMaxWidth().animateContentSize(tween(220)).clickable { onPlay(album.tracks, index, false) }.padding(top = 14.dp)) {
                         Text("${index + 1}. ${track.title}", Modifier.weight(1f).padding(end = 12.dp))
                         Text(clock(track.durationMs), color = Mist)
                     }
