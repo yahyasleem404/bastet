@@ -17,6 +17,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import java.util.concurrent.Executors
 
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
@@ -24,6 +25,7 @@ class PlaybackService : MediaSessionService() {
     private var tracker: Tracker? = null
     private lateinit var playbackStateStore: PlaybackStateStore
     private lateinit var podcastStore: PodcastStore
+    private val podcastProgressWriter = Executors.newSingleThreadExecutor()
     private val stateHandler = Handler(Looper.getMainLooper())
     private var stateSaver: Runnable? = null
 
@@ -169,7 +171,8 @@ class PlaybackService : MediaSessionService() {
         if (mediaId.startsWith("podcast:")) {
             val guid = mediaId.removePrefix("podcast:")
             val duration = player.duration.takeIf { it > 0L } ?: 0L
-            podcastStore.updateProgress(guid, player.currentPosition.coerceAtLeast(0L), duration)
+            val position = player.currentPosition.coerceAtLeast(0L)
+            podcastProgressWriter.execute { podcastStore.updateProgress(guid, position, duration) }
         }
     }
 
@@ -181,6 +184,7 @@ class PlaybackService : MediaSessionService() {
         session?.let { playbackSession ->
             savePlaybackSnapshot(playbackSession.player, synchronous = true)
         }
+        podcastProgressWriter.shutdown()
         announce(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
         tracker?.release()
         session?.run {
