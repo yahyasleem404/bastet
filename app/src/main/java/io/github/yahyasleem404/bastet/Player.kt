@@ -7,6 +7,12 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -238,7 +244,17 @@ fun NowPlaying(
                     loading = { CircularProgressIndicator(color = tint.accent) },
                     error = { Text("Podcast", color = Mist) })
             } else {
-                now.albumId?.let { Cover(it, Modifier.padding(vertical = 24.dp).fillMaxWidth(.88f), requestedSize = 720) }
+                AnimatedContent(
+                    targetState = now.albumId,
+                    transitionSpec = {
+                        fadeIn(tween(260, easing = FastOutSlowInEasing)) togetherWith fadeOut(tween(180))
+                    },
+                    label = "album artwork transition",
+                ) { artworkId ->
+                    artworkId?.let {
+                        Cover(it, Modifier.padding(vertical = 24.dp).fillMaxWidth(.88f), requestedSize = 720)
+                    }
+                }
             }
             if (words != null) {
                 TextButton(onClick = { showLyrics = !showLyrics }) { Text(if (showLyrics) "Show cover" else "Lyrics") }
@@ -301,10 +317,16 @@ fun NowPlaying(
                 }
                 Control(R.drawable.ic_prev, "Previous") { player.seekToPrevious() }
                 FilledIconButton(onClick = { toggle(player, now.playing) }, Modifier.size(64.dp)) {
-                    Icon(
-                        painterResource(if (now.playing) R.drawable.ic_pause else R.drawable.ic_play),
-                        if (now.playing) "Pause" else "Play", Modifier.size(34.dp),
-                    )
+                    AnimatedContent(
+                        targetState = now.playing,
+                        transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(100)) },
+                        label = "playback control transition",
+                    ) { playing ->
+                        Icon(
+                            painterResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play),
+                            if (playing) "Pause" else "Play", Modifier.size(34.dp),
+                        )
+                    }
                 }
                 Control(R.drawable.ic_next, "Next") { player.seekToNext() }
                 val repeatLabel = when (now.repeat) {
