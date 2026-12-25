@@ -47,11 +47,33 @@ class PlaybackStateStore(context: Context) {
             player.repeatMode = saved.repeatMode
             player.prepare()
             player.pause()
+            preferences.edit().remove(KEY_PENDING_RESTORE).apply()
+            true
+        }.getOrDefault(false)
+    }
+
+    fun clear() {
+        preferences.edit().remove(KEY_STATE).remove(KEY_PENDING_RESTORE).commit()
+    }
+
+    private fun applyPendingRestore(player: Player): Boolean {
+        if (!preferences.getBoolean(KEY_PENDING_RESTORE, false)) return false
+        val saved = read()
+        // Clear first so Player callbacks cannot recursively apply the same restore.
+        preferences.edit().remove(KEY_PENDING_RESTORE).commit()
+        if (saved == null) return false
+        return runCatching {
+            player.setMediaItems(saved.items, saved.currentIndex, saved.positionMs)
+            player.shuffleModeEnabled = saved.shuffleEnabled
+            player.repeatMode = saved.repeatMode
+            player.prepare()
+            player.pause()
             true
         }.getOrDefault(false)
     }
 
     fun save(player: Player, synchronous: Boolean = false) {
+        if (applyPendingRestore(player)) return
         val editor = preferences.edit()
         if (player.mediaItemCount == 0) {
             editor.remove(KEY_STATE)
@@ -91,7 +113,8 @@ class PlaybackStateStore(context: Context) {
             decodeItem(itemsJson.optJSONObject(it))
         }
         require(decoded.isNotEmpty())
-        preferences.edit().putString(KEY_STATE, json.toString()).commit()
+        preferences.edit().putString(KEY_STATE, json.toString())
+            .putBoolean(KEY_PENDING_RESTORE, true).commit()
     }.getOrDefault(false)
 
     private fun encodeItem(item: MediaItem): JSONObject? {
@@ -154,6 +177,7 @@ class PlaybackStateStore(context: Context) {
 
     companion object {
         private const val KEY_STATE = "saved_playback_state"
+        private const val KEY_PENDING_RESTORE = "pending_playback_restore"
 
         fun isValidExport(json: JSONObject): Boolean = runCatching {
             val items = json.getJSONArray("items")
