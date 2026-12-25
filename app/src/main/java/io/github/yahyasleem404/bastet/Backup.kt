@@ -28,7 +28,7 @@ private fun exportPreferences(context: Context): JSONObject {
     return result
 }
 
-private fun restorePreferences(context: Context, json: JSONObject) {
+private fun restorePreferences(context: Context, json: JSONObject): Boolean {
     val editor = context.getSharedPreferences("bastet", Context.MODE_PRIVATE).edit().clear()
     json.keys().forEach { key ->
         when (val value = json.opt(key)) {
@@ -42,7 +42,7 @@ private fun restorePreferences(context: Context, json: JSONObject) {
             )
         }
     }
-    editor.commit()
+    return editor.commit()
 }
 
 private fun portablePlaybackSnapshot(
@@ -175,7 +175,7 @@ fun restoreBackup(context: Context, uri: Uri, tracks: List<Track>): String {
     CollectionStore(context).replaceFromJson(collection)
     val preferences = root.optJSONObject("preferences")
     if (preferences != null) {
-        restorePreferences(context, preferences)
+        check(restorePreferences(context, preferences)) { "App preferences could not be restored." }
     } else {
         // Backward-compatible version-1 restore.
         context.getSharedPreferences("bastet", Context.MODE_PRIVATE).edit()
@@ -184,7 +184,7 @@ fun restoreBackup(context: Context, uri: Uri, tracks: List<Track>): String {
             .putBoolean("coverColors", root.getBoolean("coverColors"))
             .putStringSet("folders", folders)
             .putString("gaps", root.getJSONObject("gaps").toString())
-            .commit()
+            .commit().also { check(it) { "App preferences could not be restored." } }
     }
     if (podcastJson != null) PodcastStore(context).use { it.importJson(podcastJson) }
     if (playbackJson != null) {
