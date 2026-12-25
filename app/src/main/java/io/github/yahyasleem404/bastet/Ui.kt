@@ -8,6 +8,10 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
@@ -28,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -149,11 +154,90 @@ fun BastetApp(
         background = Night, surface = Night, primary = Ice, onPrimary = Night,
         onSurface = Snow, onSurfaceVariant = Mist, outline = Mist, surfaceContainerHighest = Slate,
     )
+    val textureMotion by rememberInfiniteTransition(label = "theme texture motion").animateFloat(
+        initialValue = 0.045f, targetValue = 0.085f,
+        animationSpec = infiniteRepeatable(tween(5200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "ambient texture opacity",
+    )
     MaterialTheme(colorScheme = scheme) {
         val tint = rememberTint(now?.albumId)
         Tinted(tint) {
             Surface(Modifier.fillMaxSize().uiSoundEffects(), color = Night, contentColor = Snow) {
-                Column(Modifier.background(Brush.verticalGradient(listOf(tint.wash, Night))).safeDrawingPadding()) {
+                Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(tint.wash, Night))).drawBehind {
+                    val ink = Look.skin.accent.copy(alpha = textureMotion)
+                    val stepX = 76.dp.toPx()
+                    val stepY = 88.dp.toPx()
+                    when (Look.skin.texture) {
+                        "golden" -> {
+                            var y = 24.dp.toPx()
+                            while (y < size.height) {
+                                var x = 18.dp.toPx()
+                                while (x < size.width) {
+                                    drawLine(ink, androidx.compose.ui.geometry.Offset(x, y), androidx.compose.ui.geometry.Offset(x + 28.dp.toPx(), y), 1.dp.toPx())
+                                    drawCircle(ink, 2.2.dp.toPx(), androidx.compose.ui.geometry.Offset(x + 8.dp.toPx(), y - 7.dp.toPx()))
+                                    drawLine(ink, androidx.compose.ui.geometry.Offset(x + 16.dp.toPx(), y - 5.dp.toPx()), androidx.compose.ui.geometry.Offset(x + 16.dp.toPx(), y + 5.dp.toPx()), 1.dp.toPx())
+                                    x += stepX
+                                }
+                                y += stepY
+                            }
+                        }
+                        "winter" -> {
+                            var y = 30.dp.toPx()
+                            while (y < size.height) {
+                                var x = 24.dp.toPx()
+                                while (x < size.width) {
+                                    val c = androidx.compose.ui.geometry.Offset(x, y)
+                                    drawCircle(ink, 2.dp.toPx(), c)
+                                    for (angle in 0..2) {
+                                        val a = Math.PI * angle / 3.0
+                                        val dx = kotlin.math.cos(a).toFloat() * 8.dp.toPx()
+                                        val dy = kotlin.math.sin(a).toFloat() * 8.dp.toPx()
+                                        drawLine(ink, androidx.compose.ui.geometry.Offset(x-dx,y-dy), androidx.compose.ui.geometry.Offset(x+dx,y+dy), 1.dp.toPx())
+                                    }
+                                    x += stepX
+                                }
+                                y += stepY
+                            }
+                        }
+                        "grimoire" -> {
+                            var y = 20.dp.toPx()
+                            while (y < size.height) {
+                                drawLine(ink, androidx.compose.ui.geometry.Offset(0f,y), androidx.compose.ui.geometry.Offset(size.width,y), 1.dp.toPx())
+                                var x = 20.dp.toPx()
+                                while (x < size.width) {
+                                    drawLine(ink, androidx.compose.ui.geometry.Offset(x,y+8.dp.toPx()), androidx.compose.ui.geometry.Offset(x,y+42.dp.toPx()), 2.dp.toPx())
+                                    x += stepX
+                                }
+                                y += stepY
+                            }
+                        }
+                        "vinyl" -> {
+                            var y = 42.dp.toPx()
+                            while (y < size.height) {
+                                var x = 38.dp.toPx()
+                                while (x < size.width) {
+                                    val c = androidx.compose.ui.geometry.Offset(x,y)
+                                    for (radius in listOf(12.dp,18.dp,24.dp)) drawCircle(ink, radius.toPx(), c, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                                    drawCircle(ink, 2.dp.toPx(), c)
+                                    x += stepX * 1.5f
+                                }
+                                y += stepY * 1.5f
+                            }
+                        }
+                        else -> {
+                            var x = 24.dp.toPx()
+                            while (x < size.width) {
+                                drawLine(ink, androidx.compose.ui.geometry.Offset(x,0f), androidx.compose.ui.geometry.Offset(x,size.height), 2.dp.toPx())
+                                var y = 30.dp.toPx()
+                                while (y < size.height) {
+                                    drawCircle(ink, 13.dp.toPx(), androidx.compose.ui.geometry.Offset(x+12.dp.toPx(),y), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                                    y += stepY
+                                }
+                                x += stepX
+                            }
+                        }
+                    }
+                }.safeDrawingPadding()) {
                     if (playingOpen && player != null) {
                         if (queueOpen) {
                             QueueScreen(player) { queueOpen = false }
@@ -172,14 +256,10 @@ fun BastetApp(
                         }
                         return@Column
                     }
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
-                        IconButton(onClick = { settingsOpen = !settingsOpen; bandName = null; albumId = null; choosing = false; recap = false }) {
-                            Icon(painter = painterResource(R.drawable.ic_settings), contentDescription = "Settings", tint = if (settingsOpen) Ice else Mist)
-                        }
-                    }
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
                     AnimatedContent(
                         targetState = screenMotionKey,
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        modifier = Modifier.fillMaxSize(),
                         transitionSpec = {
                             (fadeIn(tween(220, easing = FastOutSlowInEasing)) +
                                 slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 18 }) togetherWith
@@ -227,6 +307,13 @@ fun BastetApp(
                                 destination == "artists" -> ArtistsScreen(library.orEmpty(), artistsState, collection) { bandName = it }
                             }
                         }
+                    }
+                    }
+                    IconButton(
+                        onClick = { settingsOpen = !settingsOpen; bandName = null; albumId = null; choosing = false; recap = false },
+                        modifier = Modifier.align(Alignment.TopEnd).padding(end = 18.dp, top = 4.dp),
+                    ) {
+                        Icon(painter = painterResource(R.drawable.ic_settings), contentDescription = "Settings", tint = if (settingsOpen) Ice else Mist)
                     }
                     }
                     AnimatedVisibility(

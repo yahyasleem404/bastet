@@ -24,6 +24,7 @@ data class Skin(
     val card: Color, val onCard: Color, val cardMuted: Color, val cardLabel: Color,
     val corner: Dp, val coverBorder: Color?, val heading: FontFamily, val headingWeight: FontWeight,
     val continueLabel: String, val recentLabel: String, val forgottenLabel: String,
+    val texture: String = id,
 )
 
 val WinterSkin = Skin(
