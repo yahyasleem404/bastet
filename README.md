@@ -4,11 +4,13 @@ A personal Android music player for a music collector, in a winter style.
 
 ## Install
 
-**New automated public releases are temporarily paused** while Bastet establishes a new app-signing identity and prepares a safe data migration.
+**Bastet 0.2 is being prepared for its first release signed with a new production identity.** Public publishing remains gated until the owner configures the new signing secrets and the signed APK passes verification.
 
-For testing, download the `bastet-debug-apk` artifact from a successful run in the repository's GitHub Actions tab. CI artifacts are short-lived development builds, not a stable release channel. Their signing identity is runner-local and they are not suitable for upgrading an existing installation.
+For development testing, use the short-lived debug APK artifact from GitHub Actions. It is not a production release and is not suitable for upgrading an existing installation.
 
-If you already have Bastet installed from an earlier public APK, do not install a CI artifact over it and do not uninstall Bastet yet. The old signing key was publicly exposed. A one-time clean reinstall will be required, but the backup/restore flow must first be expanded and tested. See [docs/RELEASE_SIGNING_MIGRATION.md](docs/RELEASE_SIGNING_MIGRATION.md) for the security decision and current data-migration gaps.
+The old signing key was publicly exposed. Existing installations signed with that certificate require a one-time clean reinstall to move to the new signing identity. Back up your Bastet data before uninstalling, and review [the signing migration guide](docs/RELEASE_SIGNING_MIGRATION.md). Do not uninstall until you have verified that your backup is safely stored.
+
+The production signing workflow and local key-generation instructions are documented in [PRODUCTION_SIGNING_SETUP.md](docs/PRODUCTION_SIGNING_SETUP.md).
 
 ## Now
 
