@@ -255,14 +255,10 @@ fun BastetApp(
                         }
                         return@Column
                     }
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
-                        IconButton(onClick = { settingsOpen = !settingsOpen; bandName = null; albumId = null; choosing = false; recap = false }) {
-                            Icon(painter = painterResource(R.drawable.ic_settings), contentDescription = "Settings", tint = if (settingsOpen) Ice else Mist)
-                        }
-                    }
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
                     AnimatedContent(
                         targetState = screenMotionKey,
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        modifier = Modifier.fillMaxSize(),
                         transitionSpec = {
                             (fadeIn(tween(220, easing = FastOutSlowInEasing)) +
                                 slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 18 }) togetherWith
@@ -310,6 +306,13 @@ fun BastetApp(
                                 destination == "artists" -> ArtistsScreen(library.orEmpty(), artistsState, collection) { bandName = it }
                             }
                         }
+                    }
+                    }
+                    IconButton(
+                        onClick = { settingsOpen = !settingsOpen; bandName = null; albumId = null; choosing = false; recap = false },
+                        modifier = Modifier.align(Alignment.TopEnd).padding(end = 18.dp, top = 4.dp),
+                    ) {
+                        Icon(painter = painterResource(R.drawable.ic_settings), contentDescription = "Settings", tint = if (settingsOpen) Ice else Mist)
                     }
                     }
                     AnimatedVisibility(
