@@ -15,7 +15,7 @@ android {
         targetSdk = 35
         val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionCode = run
-        versionName = "0.1.$run"
+        versionName = "0.2"
     }
 
     // Debug builds use the developer/runner-local Android debug keystore.
