@@ -74,6 +74,7 @@ private fun portablePlaybackSnapshot(
     val result = JSONObject(saved.toString())
         .put("items", portable)
         .put("currentIndex", restoredCurrentIndex.takeIf { it >= 0 } ?: 0)
+    if (restoredCurrentIndex < 0) result.put("positionMs", 0L)
     return result.takeIf { PlaybackStateStore.isValidExport(it) }
 }
 
@@ -186,7 +187,7 @@ fun restoreBackup(context: Context, uri: Uri, tracks: List<Track>): String {
             .commit()
     }
     if (podcastJson != null) PodcastStore(context).use { it.importJson(podcastJson) }
-    if (playbackJson != null) PlaybackStateStore(context).importJson(playbackJson)
+    if (playbackJson != null) require(PlaybackStateStore(context).importJson(playbackJson)) { "Saved playback state could not be restored." }
 
     return if (lost == 0) {
         if (version == 1) "Backup restored. Podcast data and playback state were not included in this older backup."
