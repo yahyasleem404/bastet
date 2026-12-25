@@ -45,10 +45,46 @@ private fun restorePreferences(context: Context, json: JSONObject) {
     editor.commit()
 }
 
+private fun portablePlaybackSnapshot(
+    saved: JSONObject?,
+    podcasts: JSONObject,
+): JSONObject? {
+    if (saved == null) return null
+    val episodes = podcasts.getJSONArray("episodes")
+    val original = saved.getJSONArray("items")
+    val portable = JSONArray()
+    var restoredCurrentIndex = -1
+    val oldCurrentIndex = saved.optInt("currentIndex", 0)
+    for (index in 0 until original.length()) {
+        val item = JSONObject(original.getJSONObject(index).toString())
+        val mediaId = item.optString("mediaId")
+        if (mediaId.startsWith("podcast:")) {
+            val guid = mediaId.removePrefix("podcast:")
+            val episode = (0 until episodes.length())
+                .map { episodes.getJSONObject(it) }
+                .firstOrNull { it.optString("guid") == guid }
+                ?: continue
+            // Never export an app-private download path; use the feed's remote audio URL.
+            item.put("uri", episode.getString("audioUrl"))
+        }
+        if (index == oldCurrentIndex) restoredCurrentIndex = portable.length()
+        portable.put(item)
+    }
+    if (portable.length() == 0) return null
+    val result = JSONObject(saved.toString())
+        .put("items", portable)
+        .put("currentIndex", restoredCurrentIndex.takeIf { it >= 0 } ?: 0)
+    return result.takeIf { PlaybackStateStore.isValidExport(it) }
+}
+
 fun writeBackup(context: Context, uri: Uri, tracks: List<Track>) {
     val prefs = context.getSharedPreferences("bastet", Context.MODE_PRIVATE)
     val known = JSONObject()
     tracks.forEach { known.put("${it.id}", JSONArray(listOf(it.title, it.band, it.album, it.albumId))) }
+    val podcastBackup = PodcastStore(context).use { it.exportJson() }
+    val playbackBackup = portablePlaybackSnapshot(
+        PlaybackStateStore(context).exportJson(), podcastBackup
+    )
     val root = JSONObject()
         .put("app", "bastet").put("version", 2)
         .put("name", prefs.getString("name", "Yahya"))
@@ -60,8 +96,8 @@ fun writeBackup(context: Context, uri: Uri, tracks: List<Track>) {
         .put("history", StatsDb.get(context).export())
         .put("tracks", known)
         .put("preferences", exportPreferences(context))
-        .put("podcasts", PodcastStore(context).use { it.exportJson() })
-        .put("playback", PlaybackStateStore(context).exportJson())
+        .put("podcasts", podcastBackup)
+        .put("playback", playbackBackup)
     context.contentResolver.openOutputStream(uri, "wt")!!.use {
         it.write(root.toString().toByteArray(Charsets.UTF_8))
         it.flush()
