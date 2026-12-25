@@ -16,6 +16,15 @@ data class Track(
 data class Album(val id: Long, val band: String, val title: String, val year: Int, val tracks: List<Track>) {
     val key: String get() = "$id/$band"
     val added: Long get() = tracks.maxOf { it.added }
+    val durationMs: Long get() = tracks.sumOf { it.durationMs }
+    val durationLabel: String get() = albumDurationLabel(durationMs)
+}
+
+fun albumDurationLabel(durationMs: Long): String {
+    val totalMinutes = (durationMs.coerceAtLeast(0L) + 30_000L) / 60_000L
+    val hours = totalMinutes / 60L
+    val minutes = totalMinutes % 60L
+    return if (hours > 0L) "$hours hr $minutes min" else "$totalMinutes min"
 }
 
 data class Band(val name: String, val albums: List<Album>, val tracks: List<Track>)

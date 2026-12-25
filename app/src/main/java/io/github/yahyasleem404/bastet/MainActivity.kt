@@ -266,7 +266,7 @@ class MainActivity : ComponentActivity() {
                     putString("bastet.podcast.chaptersUrl", episode.chaptersUrl)
                 }).build())
             .build()
-        controller.setMediaItem(item)
+        controller.setMediaItem(item, episode.playedPosition.coerceAtLeast(0L))
         controller.prepare()
         controller.play()
     }

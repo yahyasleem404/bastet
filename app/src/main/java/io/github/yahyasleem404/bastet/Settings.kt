@@ -61,7 +61,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { restoreFrom = null },
             title = { Text("Restore this backup?") },
-            text = { Text("It replaces your current favorites, notes, playlists, history and settings.") },
+            text = { Text("It replaces the data included in the selected backup. Version 2 backups also restore podcast subscriptions and saved playback state; older version 1 backups do not. Downloaded podcast audio files are never included and must be downloaded again.") },
             confirmButton = {
                 TextButton(onClick = {
                     restoreFrom = null
@@ -274,7 +274,7 @@ fun SettingsScreen(
         OutlinedButton(onClick = openRecap) { Text("Bastet Wrapped") }
 
         Text("Backup", Modifier.padding(top = 24.dp, bottom = 4.dp), style = serif(22))
-        Text("Save a copy somewhere safe, such as your Drive.", color = Mist, fontSize = 12.sp)
+        Text("Backs up your collection, settings, podcast subscriptions and saved playback state. Music files and downloaded podcast audio are not copied; podcast downloads must be downloaded again after reinstall.", color = Mist, fontSize = 12.sp)
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = { save.launch("bastet-backup-${LocalDate.now()}.json") }) { Text("Back up") }
             OutlinedButton(onClick = { pick.launch(arrayOf("application/json", "application/octet-stream")) }) { Text("Restore") }

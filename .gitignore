@@ -1,3 +1,7 @@
 .gradle/
 build/
 local.properties
+
+# Local Android signing material must never be committed.
+*.keystore
+*.jks

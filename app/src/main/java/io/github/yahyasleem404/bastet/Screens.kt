@@ -145,7 +145,14 @@ fun AlbumsScreen(
                 }
             }
         }
-        items(sorted, key = { it.key }) { album -> AlbumTile(album, album.band) { open(album) } }
+        items(sorted, key = { it.key }) { album ->
+            val detail = buildList {
+                add(album.band)
+                if (album.year > 0) add(album.year.toString())
+                add(album.durationLabel)
+            }.joinToString(" · ")
+            AlbumTile(album, detail) { open(album) }
+        }
     }
 }
 
@@ -192,8 +199,12 @@ fun BandScreen(
             }
         }
         items(discography, key = { it.id }) { album ->
-            val year = if (album.year > 0) "${album.year} · " else ""
-            AlbumTile(album, year + count(album.tracks.size, "track")) { open(album.id) }
+            val metadata = buildList {
+                if (album.year > 0) add(album.year.toString())
+                add(album.durationLabel)
+                add(count(album.tracks.size, "track"))
+            }.joinToString(" · ")
+            AlbumTile(album, metadata) { open(album.id) }
         }
         item(span = { GridItemSpan(maxLineSpan) }) { MissingAlbums(band) }
     }
@@ -208,7 +219,12 @@ fun AlbumScreen(album: Album, onPlay: (List<Track>, Int, Boolean) -> Unit, colle
             contentPadding = PaddingValues(horizontal = 24.dp),
         ) {
             item {
-                Header(album.title, album.band + if (album.year > 0) " · ${album.year}" else "", "ALBUM DETAILS")
+                val metadata = buildList {
+                    add(album.band)
+                    if (album.year > 0) add(album.year.toString())
+                    add(album.durationLabel)
+                }.joinToString(" · ")
+                Header(album.title, metadata, "ALBUM DETAILS")
                 Cover(album.id, Modifier.width(236.dp))
                 NoteButton(collection.data.notes["album:${album.key}"].orEmpty()) {
                     collection.setNote("album:${album.key}", it)
