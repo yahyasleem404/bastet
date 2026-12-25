@@ -28,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -153,7 +154,81 @@ fun BastetApp(
         val tint = rememberTint(now?.albumId)
         Tinted(tint) {
             Surface(Modifier.fillMaxSize().uiSoundEffects(), color = Night, contentColor = Snow) {
-                Column(Modifier.background(Brush.verticalGradient(listOf(tint.wash, Night))).safeDrawingPadding()) {
+                Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(tint.wash, Night))).drawBehind {
+                    val ink = Look.skin.accent.copy(alpha = 0.075f)
+                    val stepX = 76.dp.toPx()
+                    val stepY = 88.dp.toPx()
+                    when (Look.skin.texture) {
+                        "golden" -> {
+                            var y = 24.dp.toPx()
+                            while (y < size.height) {
+                                var x = 18.dp.toPx()
+                                while (x < size.width) {
+                                    drawLine(ink, androidx.compose.ui.geometry.Offset(x, y), androidx.compose.ui.geometry.Offset(x + 28.dp.toPx(), y), 1.dp.toPx())
+                                    drawCircle(ink, 2.2.dp.toPx(), androidx.compose.ui.geometry.Offset(x + 8.dp.toPx(), y - 7.dp.toPx()))
+                                    drawLine(ink, androidx.compose.ui.geometry.Offset(x + 16.dp.toPx(), y - 5.dp.toPx()), androidx.compose.ui.geometry.Offset(x + 16.dp.toPx(), y + 5.dp.toPx()), 1.dp.toPx())
+                                    x += stepX
+                                }
+                                y += stepY
+                            }
+                        }
+                        "winter" -> {
+                            var y = 30.dp.toPx()
+                            while (y < size.height) {
+                                var x = 24.dp.toPx()
+                                while (x < size.width) {
+                                    val c = androidx.compose.ui.geometry.Offset(x, y)
+                                    drawCircle(ink, 2.dp.toPx(), c)
+                                    for (angle in 0..2) {
+                                        val a = Math.PI * angle / 3.0
+                                        val dx = kotlin.math.cos(a).toFloat() * 8.dp.toPx()
+                                        val dy = kotlin.math.sin(a).toFloat() * 8.dp.toPx()
+                                        drawLine(ink, androidx.compose.ui.geometry.Offset(x-dx,y-dy), androidx.compose.ui.geometry.Offset(x+dx,y+dy), 1.dp.toPx())
+                                    }
+                                    x += stepX
+                                }
+                                y += stepY
+                            }
+                        }
+                        "grimoire" -> {
+                            var y = 20.dp.toPx()
+                            while (y < size.height) {
+                                drawLine(ink, androidx.compose.ui.geometry.Offset(0f,y), androidx.compose.ui.geometry.Offset(size.width,y), 1.dp.toPx())
+                                var x = 20.dp.toPx()
+                                while (x < size.width) {
+                                    drawLine(ink, androidx.compose.ui.geometry.Offset(x,y+8.dp.toPx()), androidx.compose.ui.geometry.Offset(x,y+42.dp.toPx()), 2.dp.toPx())
+                                    x += stepX
+                                }
+                                y += stepY
+                            }
+                        }
+                        "vinyl" -> {
+                            var y = 42.dp.toPx()
+                            while (y < size.height) {
+                                var x = 38.dp.toPx()
+                                while (x < size.width) {
+                                    val c = androidx.compose.ui.geometry.Offset(x,y)
+                                    for (radius in listOf(12.dp,18.dp,24.dp)) drawCircle(ink, radius.toPx(), c, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                                    drawCircle(ink, 2.dp.toPx(), c)
+                                    x += stepX * 1.5f
+                                }
+                                y += stepY * 1.5f
+                            }
+                        }
+                        else -> {
+                            var x = 24.dp.toPx()
+                            while (x < size.width) {
+                                drawLine(ink, androidx.compose.ui.geometry.Offset(x,0f), androidx.compose.ui.geometry.Offset(x,size.height), 2.dp.toPx())
+                                var y = 30.dp.toPx()
+                                while (y < size.height) {
+                                    drawCircle(ink, 13.dp.toPx(), androidx.compose.ui.geometry.Offset(x+12.dp.toPx(),y), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                                    y += stepY
+                                }
+                                x += stepX
+                            }
+                        }
+                    }
+                }.safeDrawingPadding()) {
                     if (playingOpen && player != null) {
                         if (queueOpen) {
                             QueueScreen(player) { queueOpen = false }
