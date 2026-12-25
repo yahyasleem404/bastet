@@ -172,7 +172,9 @@ class PlaybackService : MediaSessionService() {
             val guid = mediaId.removePrefix("podcast:")
             val duration = player.duration.takeIf { it > 0L } ?: 0L
             val position = player.currentPosition.coerceAtLeast(0L)
-            podcastProgressWriter.execute { podcastStore.updateProgress(guid, position, duration) }
+            runCatching {
+                podcastProgressWriter.execute { podcastStore.updateProgress(guid, position, duration) }
+            }
         }
     }
 
