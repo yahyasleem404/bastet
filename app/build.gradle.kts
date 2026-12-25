@@ -4,6 +4,14 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val releaseStoreFile = System.getenv("BASTET_RELEASE_KEYSTORE_PATH")
+val releaseStorePassword = System.getenv("BASTET_RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = System.getenv("BASTET_RELEASE_KEY_ALIAS")
+val releaseKeyPassword = System.getenv("BASTET_RELEASE_KEY_PASSWORD")
+val hasReleaseSigning = listOf(
+    releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword
+).all { !it.isNullOrBlank() }
+
 android {
     namespace = "io.github.yahyasleem404.bastet"
     compileSdk = 35
@@ -13,15 +21,31 @@ android {
         applicationId = "io.github.yahyasleem404.bastet"
         minSdk = 30
         targetSdk = 35
-        val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-        versionCode = run
+        versionCode = 2
         versionName = "0.2"
     }
 
-    // Debug builds use the developer/runner-local Android debug keystore.
-    // Never commit or share a signing key. Production signing is intentionally
-    // not configured until the release-key migration is completed.
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(requireNotNull(releaseStoreFile))
+                storePassword = requireNotNull(releaseStorePassword)
+                keyAlias = requireNotNull(releaseKeyAlias)
+                keyPassword = requireNotNull(releaseKeyPassword)
+            }
+        }
+    }
 
+    buildTypes {
+        getByName("release") {
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
+    }
+
+    // Debug builds use the developer/runner-local Android debug keystore.
+    // Production signing material is supplied only by the protected release workflow.
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
