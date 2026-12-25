@@ -23,6 +23,7 @@ class PlaybackService : MediaSessionService() {
     private var artLoader: ArtLoader? = null
     private var tracker: Tracker? = null
     private lateinit var playbackStateStore: PlaybackStateStore
+    private lateinit var podcastStore: PodcastStore
     private val stateHandler = Handler(Looper.getMainLooper())
     private var stateSaver: Runnable? = null
 
@@ -54,6 +55,7 @@ class PlaybackService : MediaSessionService() {
             .build()
 
         playbackStateStore = PlaybackStateStore(this)
+        podcastStore = PodcastStore(this)
         // Rebuild the last playlist while paused. A headset Play event can then
         // resume it even when Android has recreated this service from scratch.
         playbackStateStore.restoreInto(player)
@@ -76,7 +78,7 @@ class PlaybackService : MediaSessionService() {
                     events.contains(Player.EVENT_PLAY_WHEN_READY_CHANGED) ||
                     events.contains(Player.EVENT_POSITION_DISCONTINUITY)
                 ) {
-                    playbackStateStore.save(player)
+                    savePlaybackSnapshot(player)
                 }
             }
         })
@@ -161,13 +163,23 @@ class PlaybackService : MediaSessionService() {
             }).build()
     }
 
+    private fun savePlaybackSnapshot(player: Player, synchronous: Boolean = false) {
+        playbackStateStore.save(player, synchronous)
+        val mediaId = player.currentMediaItem?.mediaId.orEmpty()
+        if (mediaId.startsWith("podcast:")) {
+            val guid = mediaId.removePrefix("podcast:")
+            val duration = player.duration.takeIf { it > 0L } ?: 0L
+            podcastStore.updateProgress(guid, player.currentPosition.coerceAtLeast(0L), duration)
+        }
+    }
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
 
     override fun onDestroy() {
         stateSaver?.let(stateHandler::removeCallbacks)
         stateSaver = null
         session?.let { playbackSession ->
-            playbackStateStore.save(playbackSession.player, synchronous = true)
+            savePlaybackSnapshot(playbackSession.player, synchronous = true)
         }
         announce(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
         tracker?.release()
