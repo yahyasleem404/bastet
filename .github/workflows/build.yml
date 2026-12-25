@@ -25,10 +25,16 @@ jobs:
           gradle-version: "8.9"
       - name: Build
         run: gradle :app:assembleDebug --stacktrace
+      - name: Prepare artifact name
+        id: artifact-name
+        shell: bash
+        run: |
+          SAFE_REF="${GITHUB_REF_NAME//\//-}"
+          echo "value=bastet-${SAFE_REF}-debug-apk" >> "$GITHUB_OUTPUT"
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: bastet-${{ github.ref_name }}-debug-apk
+          name: ${{ steps.artifact-name.outputs.value }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
