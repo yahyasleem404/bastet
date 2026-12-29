@@ -15,12 +15,36 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 17
+          java-version: "17"
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "8.9"
+      - name: Prepare persistent debug signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.BASTET_KEYSTORE_BASE64 }}
+        shell: bash
+        run: |
+          if [[ -z "$KEYSTORE_BASE64" ]]; then
+            echo "Persistent debug signing secret is unavailable; using runner-local debug signing."
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/bastet-signing"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/bastet-signing/bastet-debug.jks"
+          chmod 600 "$RUNNER_TEMP/bastet-signing/bastet-debug.jks"
+          echo "BASTET_KEYSTORE_PATH=$RUNNER_TEMP/bastet-signing/bastet-debug.jks" >> "$GITHUB_ENV"
       - name: Assemble debug APK
+        env:
+          BASTET_KEYSTORE_PASSWORD: ${{ secrets.BASTET_KEYSTORE_PASSWORD }}
+          BASTET_KEY_ALIAS: ${{ secrets.BASTET_KEY_ALIAS }}
+          BASTET_KEY_PASSWORD: ${{ secrets.BASTET_KEY_PASSWORD }}
         run: gradle :app:assembleDebug --stacktrace
+      - name: Verify APK signature
+        shell: bash
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose "$APK"
       - name: Upload APK for review
         uses: actions/upload-artifact@v6
         with:
