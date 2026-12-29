@@ -164,10 +164,32 @@ fun BastetApp(
         Tinted(tint) {
             Surface(Modifier.fillMaxSize().uiSoundEffects(), color = Night, contentColor = Snow) {
                 Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(tint.wash, Night))).drawBehind {
+                    if (Look.skin.texture == "observatory") {
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0x223C9A65), Color.Transparent),
+                                center = androidx.compose.ui.geometry.Offset(size.width * .88f, 0f),
+                                radius = size.width * .78f,
+                            ),
+                        )
+                    }
                     val ink = Look.skin.accent.copy(alpha = textureMotion)
                     val stepX = 76.dp.toPx()
                     val stepY = 88.dp.toPx()
                     when (Look.skin.texture) {
+                        "observatory" -> {
+                            val grid = 42.dp.toPx()
+                            var x = 0f
+                            while (x <= size.width) {
+                                drawLine(ink.copy(alpha = .32f), androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 0.7.dp.toPx())
+                                x += grid
+                            }
+                            var y = 0f
+                            while (y <= size.height) {
+                                drawLine(ink.copy(alpha = .32f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 0.7.dp.toPx())
+                                y += grid
+                            }
+                        }
                         "golden" -> {
                             var y = 24.dp.toPx()
                             while (y < size.height) {
