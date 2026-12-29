@@ -4,6 +4,14 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val debugStoreFile = System.getenv("BASTET_KEYSTORE_PATH")
+val debugStorePassword = System.getenv("BASTET_KEYSTORE_PASSWORD")
+val debugKeyAlias = System.getenv("BASTET_KEY_ALIAS")
+val debugKeyPassword = System.getenv("BASTET_KEY_PASSWORD")
+val hasPersistentDebugSigning = listOf(
+    debugStoreFile, debugStorePassword, debugKeyAlias, debugKeyPassword
+).all { !it.isNullOrBlank() }
+
 val releaseStoreFile = System.getenv("BASTET_RELEASE_KEYSTORE_PATH")
 val releaseStorePassword = System.getenv("BASTET_RELEASE_STORE_PASSWORD")
 val releaseKeyAlias = System.getenv("BASTET_RELEASE_KEY_ALIAS")
@@ -26,6 +34,14 @@ android {
     }
 
     signingConfigs {
+        if (hasPersistentDebugSigning) {
+            create("persistentDebug") {
+                storeFile = file(requireNotNull(debugStoreFile))
+                storePassword = requireNotNull(debugStorePassword)
+                keyAlias = requireNotNull(debugKeyAlias)
+                keyPassword = requireNotNull(debugKeyPassword)
+            }
+        }
         if (hasReleaseSigning) {
             create("release") {
                 storeFile = file(requireNotNull(releaseStoreFile))
@@ -37,6 +53,11 @@ android {
     }
 
     buildTypes {
+        getByName("debug") {
+            if (hasPersistentDebugSigning) {
+                signingConfig = signingConfigs.getByName("persistentDebug")
+            }
+        }
         getByName("release") {
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
@@ -44,8 +65,9 @@ android {
         }
     }
 
-    // Debug builds use the developer/runner-local Android debug keystore.
-    // Production signing material is supplied only by the protected release workflow.
+    // Debug builds use the persistent developer key in CI when configured;
+    // local builds without CI secrets retain Android's standard debug signing.
+    // Production release signing remains separate and unchanged.
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
