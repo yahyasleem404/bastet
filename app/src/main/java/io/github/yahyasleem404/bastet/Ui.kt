@@ -168,6 +168,19 @@ fun BastetApp(
                     val stepX = 76.dp.toPx()
                     val stepY = 88.dp.toPx()
                     when (Look.skin.texture) {
+                        "observatory" -> {
+                            val grid = 42.dp.toPx()
+                            var x = 0f
+                            while (x <= size.width) {
+                                drawLine(ink.copy(alpha = .32f), androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 0.7.dp.toPx())
+                                x += grid
+                            }
+                            var y = 0f
+                            while (y <= size.height) {
+                                drawLine(ink.copy(alpha = .32f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 0.7.dp.toPx())
+                                y += grid
+                            }
+                        }
                         "golden" -> {
                             var y = 24.dp.toPx()
                             while (y < size.height) {
