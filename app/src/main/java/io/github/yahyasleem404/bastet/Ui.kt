@@ -164,6 +164,15 @@ fun BastetApp(
         Tinted(tint) {
             Surface(Modifier.fillMaxSize().uiSoundEffects(), color = Night, contentColor = Snow) {
                 Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(tint.wash, Night))).drawBehind {
+                    if (Look.skin.texture == "observatory") {
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0x223C9A65), Color.Transparent),
+                                center = androidx.compose.ui.geometry.Offset(size.width * .88f, 0f),
+                                radius = size.width * .78f,
+                            ),
+                        )
+                    }
                     val ink = Look.skin.accent.copy(alpha = textureMotion)
                     val stepX = 76.dp.toPx()
                     val stepY = 88.dp.toPx()
