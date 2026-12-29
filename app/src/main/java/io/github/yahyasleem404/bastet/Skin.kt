@@ -51,6 +51,15 @@ val VinylSkin = Skin(
     "On the turntable", "New in the crate", "Gathering dust",
 )
 
+val ObservatorySkin = Skin(
+    "observatory", "The Observatory", "Emerald instrumentation and quiet listening",
+    Color(0xFF080D0B), Color(0xFF0D1511), Color(0xFF20372A), Color(0xFFE2EEE6), Color(0xFF91A99A), Color(0xFF7DF0A7),
+    Color(0xFF101B15), Color(0xFFE2EEE6), Color(0xFF91A99A), Color(0xFF7DF0A7),
+    8.dp, Color(0xFF3C9A65), FontFamily.Monospace, FontWeight.Medium,
+    "Return to the signal", "Recently discovered", "Beyond the archive",
+    texture = "observatory",
+)
+
 val GoldenSkin = Skin(
     "golden", "The Golden Edition", "Charcoal, warm ivory and antique gold",
     Color(0xFF100E0B), Color(0xFF211B12), Color(0xFF3A2D1C), Color(0xFFF2E6CF), Color(0xFFB7A789), Color(0xFFD5AA55),
@@ -67,7 +76,7 @@ val SilversForestSkin = Skin(
     "Among the evergreens", "Freshly gathered", "Lost in the woods",
 )
 
-val Skins = listOf(GoldenSkin, WinterSkin, GrimoireSkin, VinylSkin, SilversForestSkin)
+val Skins = listOf(GoldenSkin, WinterSkin, GrimoireSkin, VinylSkin, SilversForestSkin, ObservatorySkin)
 
 object Look {
     var skin by mutableStateOf(GoldenSkin)
