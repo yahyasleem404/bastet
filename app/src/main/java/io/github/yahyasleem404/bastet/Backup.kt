@@ -172,7 +172,6 @@ fun restoreBackup(context: Context, uri: Uri, tracks: List<Track>): String {
     if (playbackJson != null) require(PlaybackStateStore.isValidExport(playbackJson))
 
     StatsDb.get(context).replaceAll(history)
-    CollectionStore(context).replaceFromJson(collection)
     val preferences = root.optJSONObject("preferences")
     if (preferences != null) {
         check(restorePreferences(context, preferences)) { "App preferences could not be restored." }
@@ -186,6 +185,9 @@ fun restoreBackup(context: Context, uri: Uri, tracks: List<Track>): String {
             .putString("gaps", root.getJSONObject("gaps").toString())
             .commit().also { check(it) { "App preferences could not be restored." } }
     }
+    // Restore collection after preferences: restorePreferences clears the preference file,
+    // so writing collection first would silently erase the split collection schema and data.
+    CollectionStore(context).replaceFromJson(collection)
     if (podcastJson != null) PodcastStore(context).use { it.importJson(podcastJson) }
     if (playbackJson != null) {
         require(PlaybackStateStore(context).importJson(playbackJson)) { "Saved playback state could not be restored." }
