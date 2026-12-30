@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    name: Assemble debug APK
+    name: Assemble signed APKs
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -21,43 +21,51 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "8.9"
-      - name: Prepare persistent debug signing key
+      - name: Prepare shared Bastet signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.BASTET_KEYSTORE_BASE64 }}
         shell: bash
         run: |
+          set -euo pipefail
           if [[ -z "$KEYSTORE_BASE64" ]]; then
-            echo "Persistent debug signing secret is unavailable; using runner-local debug signing."
-            exit 0
+            echo "::error::BASTET_KEYSTORE_BASE64 is required to produce signed release APKs."
+            exit 1
           fi
           mkdir -p "$RUNNER_TEMP/bastet-signing"
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/bastet-signing/bastet-debug.jks"
-          chmod 600 "$RUNNER_TEMP/bastet-signing/bastet-debug.jks"
-          echo "BASTET_KEYSTORE_PATH=$RUNNER_TEMP/bastet-signing/bastet-debug.jks" >> "$GITHUB_ENV"
-      - name: Build
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/bastet-signing/bastet.jks"
+          chmod 600 "$RUNNER_TEMP/bastet-signing/bastet.jks"
+          echo "BASTET_KEYSTORE_PATH=$RUNNER_TEMP/bastet-signing/bastet.jks" >> "$GITHUB_ENV"
+          echo "BASTET_RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/bastet-signing/bastet.jks" >> "$GITHUB_ENV"
+      - name: Build debug and release variants
         env:
           BASTET_KEYSTORE_PASSWORD: ${{ secrets.BASTET_KEYSTORE_PASSWORD }}
           BASTET_KEY_ALIAS: ${{ secrets.BASTET_KEY_ALIAS }}
           BASTET_KEY_PASSWORD: ${{ secrets.BASTET_KEY_PASSWORD }}
-        run: gradle :app:assembleDebug --stacktrace
-      - name: Verify APK signature
+          BASTET_RELEASE_STORE_PASSWORD: ${{ secrets.BASTET_KEYSTORE_PASSWORD }}
+          BASTET_RELEASE_KEY_ALIAS: ${{ secrets.BASTET_KEY_ALIAS }}
+          BASTET_RELEASE_KEY_PASSWORD: ${{ secrets.BASTET_KEY_PASSWORD }}
+        run: gradle :app:assembleDebug :app:assembleRelease --stacktrace
+      - name: Verify APK signatures
         shell: bash
         run: |
-          APK="app/build/outputs/apk/debug/app-debug.apk"
+          set -euo pipefail
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -n "$APKSIGNER"
-          "$APKSIGNER" verify --verbose "$APK"
+          "$APKSIGNER" verify --verbose app/build/outputs/apk/debug/app-debug.apk
+          "$APKSIGNER" verify --verbose app/build/outputs/apk/release/app-release.apk
       - name: Prepare artifact name
         id: artifact-name
         shell: bash
         run: |
           SAFE_REF="${GITHUB_REF_NAME//\//-}"
-          echo "value=bastet-${SAFE_REF}-debug-apk" >> "$GITHUB_OUTPUT"
-      - name: Upload build artifact
+          echo "value=bastet-${SAFE_REF}-apks" >> "$GITHUB_OUTPUT"
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.artifact-name.outputs.value }}
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 7
       - name: Publish GitHub Release
@@ -67,8 +75,8 @@ jobs:
           tag_name: build-${{ github.run_number }}
           name: Bastet build #${{ github.run_number }}
           body: |
-            Automated Bastet build from commit ${{ github.sha }}.
+            Automated Bastet release from commit ${{ github.sha }}.
 
-            Download the APK below and install it on your Android device.
-          files: app/build/outputs/apk/debug/app-debug.apk
+            This APK is built with the persistent Bastet signing key and is suitable for installing and updating the app.
+          files: app/build/outputs/apk/release/app-release.apk
           make_latest: true
